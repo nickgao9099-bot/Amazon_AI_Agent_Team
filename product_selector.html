@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>亚马逊选品决策工作台</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f0f2f5;
+    --surface: #ffffff;
+    --surface-hover: #f8f9fb;
+    --border: #e5e7eb;
+    --border-focus: #3b82f6;
+    --text-primary: #111827;
+    --text-secondary: #4b5563;
+    --text-tertiary: #9ca3af;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --primary-light: #eff6ff;
+    --primary-border: #bfdbfe;
+    --primary-gradient: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+    --success: #059669;
+    --success-light: #ecfdf5;
+    --success-border: #a7f3d0;
+    --warning: #d97706;
+    --warning-light: #fffbeb;
+    --warning-border: #fde68a;
+    --danger: #dc2626;
+    --danger-light: #fef2f2;
+    --danger-border: #fecaca;
+    --radius-sm: 6px;
+    --radius: 10px;
+    --radius-lg: 16px;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 6px rgba(0,0,0,0.06), 0 2px 4px rgba(0,0,0,0.04);
+    --shadow-lg: 0 10px 15px rgba(0,0,0,0.08);
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    background: var(--bg); color: var(--text-primary); font-size: 14px;
+    line-height: 1.6; min-height: 100vh;
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  }
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Topbar */
+  .topbar {
+    background: rgba(255,255,255,0.95); backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border); padding: 0 32px; height: 60px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow-sm);
+  }
+  .topbar-logo { font-size: 16px; font-weight: 600; color: var(--text-primary); cursor: pointer; display: flex; align-items: center; gap: 10px; letter-spacing: -0.3px; }
+  .topbar-logo .logo-icon { width: 32px; height: 32px; background: var(--primary-gradient); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; color: white; font-size: 15px; box-shadow: 0 2px 8px rgba(37,99,235,0.3); }
+  .topbar-logo span { background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .topbar-right { display: flex; align-items: center; gap: 20px; }
+  .version-badge { font-size: 11px; font-weight: 500; padding: 3px 10px; background: var(--primary-light); color: var(--primary); border: 1px solid var(--primary-border); border-radius: 20px; }
+  .progress-steps { display: flex; align-items: center; gap: 6px; }
+  .step-dot { width: 8px; height: 8px; border-radius: 50%; background: #d1d5db; transition: all 0.3s ease; }
+  .step-dot.done { background: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+  .step-dot.active { background: var(--primary); width: 24px; border-radius: 4px; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 3px rgba(37,99,235,0.15); } 50% { box-shadow: 0 0 0 6px rgba(37,99,235,0.08); } }
+
+  /* Layout */
+  .container { max-width: 800px; margin: 0 auto; padding: 48px 32px 100px; }
+  .container-wide { max-width: 1000px; margin: 0 auto; padding: 48px 32px 100px; }
+
+  /* Card */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 28px 32px; box-shadow: var(--shadow); transition: box-shadow 0.2s ease, transform 0.2s ease; }
+  .card:hover { box-shadow: var(--shadow-md); }
+  .card + .card { margin-top: 20px; }
+  .card-sm { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; }
+
+  /* Typography */
+  h1 { font-size: 28px; font-weight: 600; line-height: 1.3; letter-spacing: -0.5px; color: var(--text-primary); }
+  h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+  h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
+  .subtitle { color: var(--text-secondary); font-size: 15px; margin-top: 10px; line-height: 1.7; }
+  .label { font-size: 13px; color: var(--text-secondary); font-weight: 500; }
+  .hint { font-size: 12px; color: var(--text-tertiary); margin-top: 6px; line-height: 1.5; }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 24px; border-radius: var(--radius); font-size: 14px; font-weight: 500; cursor: pointer; border: 1px solid transparent; background: var(--surface); color: var(--text-primary); transition: all 0.15s ease; text-decoration: none; font-family: inherit; outline: none; white-space: nowrap; }
+  .btn:hover { background: var(--surface-hover); border-color: var(--border); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+  .btn:active { transform: translateY(0); }
+  .btn-primary { background: var(--primary-gradient); color: #fff; border-color: transparent; box-shadow: 0 2px 8px rgba(37,99,235,0.3); }
+  .btn-primary:hover { background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); box-shadow: 0 4px 12px rgba(37,99,235,0.4); border-color: transparent; }
+  .btn-lg { padding: 14px 36px; font-size: 15px; border-radius: var(--radius); font-weight: 600; letter-spacing: -0.2px; }
+  .btn-outline { border-color: var(--primary); color: var(--primary); background: transparent; }
+  .btn-outline:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-remove-kw { background: none; border: 1px solid transparent; color: var(--danger); font-size: 18px; cursor: pointer; padding: 2px 6px; border-radius: var(--radius-sm); transition: all 0.15s ease; }
+  .btn-remove-kw:hover { background: var(--danger-light); border-color: var(--danger-border); }
+  .btn-sm { padding: 7px 16px; font-size: 13px; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+  /* Form */
+  .form-group { margin-bottom: 22px; }
+  .form-label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; color: var(--text-primary); }
+  .form-label .required { color: var(--danger); margin-left: 3px; font-weight: 700; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: var(--radius);
+    font-size: 14px; background: var(--surface); color: var(--text-primary); outline: none;
+    transition: all 0.15s ease; font-family: inherit;
+  }
+  input[type=text]:hover, input[type=number]:hover, select:hover, textarea:hover { border-color: #d1d5db; }
+  input[type=text]:focus, input[type=number]:focus, select:focus, textarea:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+  textarea { resize: vertical; min-height: 88px; }
+  .input-group { display: flex; align-items: stretch; gap: 0; }
+  .input-group input { border-radius: var(--radius) 0 0 var(--radius); border-right: none; flex: 1; }
+  .input-suffix { padding: 10px 14px; background: #f9fafb; border: 1.5px solid var(--border); border-left: none; border-radius: 0 var(--radius) var(--radius) 0; color: var(--text-secondary); font-size: 14px; white-space: nowrap; font-weight: 500; display: flex; align-items: center; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .form-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  @media (max-width: 600px) { .form-row, .form-row3 { grid-template-columns: 1fr; } .container, .container-wide { padding: 32px 20px 80px; } }
+
+  /* Radio cards */
+  .radio-group { display: flex; flex-direction: column; gap: 10px; }
+  .radio-card { display: flex; align-items: flex-start; gap: 14px; padding: 14px 18px; border: 1.5px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: all 0.2s ease; background: var(--surface); }
+  .radio-card:hover { border-color: var(--primary-border); background: var(--primary-light); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+  .radio-card.selected { border-color: var(--primary); background: var(--primary-light); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+  .radio-card input[type=radio] { margin-top: 3px; accent-color: var(--primary); flex-shrink: 0; width: 16px; height: 16px; }
+  .radio-card-content { flex: 1; }
+  .radio-card-label { font-weight: 600; font-size: 14px; color: var(--text-primary); }
+  .radio-card-desc { font-size: 12px; color: var(--text-secondary); margin-top: 3px; line-height: 1.5; }
+
+  /* Badge */
+  .badge { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; letter-spacing: 0.2px; }
+  .badge-blue { background: var(--primary-light); color: var(--primary); border: 1px solid var(--primary-border); }
+  .badge-green { background: var(--success-light); color: var(--success); border: 1px solid var(--success-border); }
+  .badge-amber { background: var(--warning-light); color: var(--warning); border: 1px solid var(--warning-border); }
+  .badge-red { background: var(--danger-light); color: var(--danger); border: 1px solid var(--danger-border); }
+  .badge-gray { background: #f3f4f6; color: var(--text-secondary); border: 1px solid var(--border); }
+
+  /* Score */
+  .score-big { font-size: 52px; font-weight: 600; color: var(--primary); line-height: 1; letter-spacing: -2px; }
+  .score-max { font-size: 20px; color: var(--text-tertiary); }
+  .dim-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .dim-score-item { background: #f9fafb; border-radius: var(--radius); padding: 14px 18px; border: 1px solid var(--border); transition: all 0.2s ease; }
+  .dim-score-item:hover { background: var(--primary-light); border-color: var(--primary-border); }
+  .dim-score-item .ds-label { font-size: 13px; color: var(--text-secondary); font-weight: 500; }
+  .dim-score-item .ds-val { font-size: 24px; font-weight: 600; color: var(--text-primary); margin-top: 4px; letter-spacing: -0.5px; }
+  .score-bar-wrap { margin-top: 8px; height: 5px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+  .score-bar { height: 100%; border-radius: 3px; background: var(--primary); transition: width 0.5s ease; }
+
+  /* Profit table */
+  .profit-table { width: 100%; border-collapse: collapse; }
+  .profit-table td { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: middle; }
+  .profit-table td:last-child { text-align: right; font-weight: 600; }
+  .profit-table tr:last-child td { border-bottom: none; }
+  .profit-table .profit-positive { color: var(--success); }
+  .profit-table .profit-negative { color: var(--danger); }
+  .profit-table .profit-warning { color: var(--warning); }
+
+  /* Alert */
+  .alert { padding: 14px 18px; border-radius: var(--radius); font-size: 13px; display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; line-height: 1.6; }
+  .alert-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .alert-danger { background: var(--danger-light); color: var(--danger); border: 1px solid var(--danger-border); }
+  .alert-warning { background: var(--warning-light); color: var(--warning); border: 1px solid var(--warning-border); }
+  .alert-success { background: var(--success-light); color: var(--success); border: 1px solid var(--success-border); }
+  .alert-info { background: var(--primary-light); color: var(--primary); border: 1px solid var(--primary-border); }
+
+  /* Model card */
+  .model-card { border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 24px 28px; transition: all 0.2s ease; background: var(--surface); }
+  .model-card.primary-model { border-color: var(--primary); background: var(--primary-light); box-shadow: 0 0 0 3px rgba(37,99,235,0.08), var(--shadow-md); }
+  .model-card.secondary-model { border-color: var(--border); }
+  .model-card.secondary-model:hover { border-color: var(--primary-border); box-shadow: var(--shadow-sm); }
+  .model-card.not-recommended { border-color: var(--border); background: #f9fafb; opacity: 0.65; }
+  .model-tag { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 20px; display: inline-block; margin-bottom: 10px; letter-spacing: 0.3px; text-transform: uppercase; }
+  .model-tag.primary-tag { background: var(--primary); color: white; }
+  .model-tag.secondary-tag { background: #f3f4f6; color: var(--text-secondary); border: 1px solid var(--border); }
+  .model-tag.not-tag { background: #f3f4f6; color: var(--text-tertiary); }
+  .model-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 600px) { .model-grid { grid-template-columns: 1fr; } }
+
+  /* Section divider */
+  .section-divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+  .section-title { font-size: 12px; font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 18px; }
+
+  /* Report */
+  .report-content { font-size: 14px; line-height: 1.8; color: var(--text-primary); }
+  .report-content h1 { font-size: 22px; margin-bottom: 24px; }
+  .report-content h2 { font-size: 17px; margin: 24px 0 12px; color: var(--text-primary); border-left: 3px solid var(--primary); padding-left: 12px; font-weight: 600; }
+  .report-content p { margin-bottom: 12px; }
+  .report-content ul { margin: 10px 0 14px 20px; }
+  .report-content li { margin-bottom: 6px; }
+  .report-content table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); }
+  .report-content table th, .report-content table td { padding: 10px 14px; border: 1px solid var(--border); text-align: left; }
+  .report-content table th { background: #f9fafb; font-weight: 600; color: var(--text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .report-content table td:last-child { text-align: right; font-weight: 500; }
+
+  /* Hero */
+  .hero { text-align: center; padding: 80px 0 60px; position: relative; }
+  .hero::before { content: ''; position: absolute; top: -60px; left: 50%; transform: translateX(-50%); width: 600px; height: 600px; background: radial-gradient(circle, rgba(37,99,235,0.06) 0%, transparent 70%); pointer-events: none; }
+  .hero h1 { font-size: 36px; line-height: 1.25; max-width: 650px; margin: 0 auto; letter-spacing: -0.8px; }
+  .hero .subtitle { max-width: 580px; margin: 16px auto 0; font-size: 15px; }
+  .hero-btns { display: flex; gap: 14px; justify-content: center; margin-top: 32px; flex-wrap: wrap; }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 56px; }
+  @media (max-width: 640px) { .features { grid-template-columns: 1fr; } }
+  .feature-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 26px 24px; transition: all 0.2s ease; box-shadow: var(--shadow); }
+  .feature-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--primary-border); }
+  .feature-icon { font-size: 24px; margin-bottom: 14px; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: var(--primary-light); border-radius: var(--radius); }
+  .feature-card h3 { font-size: 15px; margin-bottom: 8px; font-weight: 600; }
+  .feature-card p { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+  .flow-steps { display: flex; align-items: center; gap: 0; margin: 36px 0 18px; flex-wrap: wrap; justify-content: center; }
+  .flow-step { display: flex; flex-direction: column; align-items: center; padding: 8px 14px; }
+  .flow-step-num { width: 30px; height: 30px; border-radius: 50%; background: var(--primary-light); color: var(--primary); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease; }
+  .flow-step:hover .flow-step-num { background: var(--primary); color: white; }
+  .flow-step-label { font-size: 12px; color: var(--text-secondary); margin-top: 6px; text-align: center; line-height: 1.4; }
+  .flow-arrow { color: var(--text-tertiary); font-size: 14px; padding: 0 6px; }
+
+  /* Loading */
+  .loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 200; gap: 18px; }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 14px; color: var(--text-secondary); }
+
+  /* Misc */
+  .text-center { text-align: center; }
+  .mt-8 { margin-top: 8px; }
+  .mt-16 { margin-top: 16px; }
+  .mt-24 { margin-top: 24px; }
+  .mt-32 { margin-top: 32px; }
+  .mb-8 { margin-bottom: 8px; }
+  .mb-16 { margin-bottom: 16px; }
+  .flex { display: flex; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; }
+  .flex-end { display: flex; justify-content: flex-end; }
+  .gap-8 { gap: 8px; }
+  .gap-12 { gap: 12px; }
+  .question-header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .question-num { width: 26px; height: 26px; border-radius: 50%; background: var(--primary-gradient); color: white; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 6px rgba(37,99,235,0.25); }
+  .question-title { font-size: 16px; font-weight: 600; }
+  .profile-summary { background: #f9fafb; border-radius: var(--radius); padding: 18px 22px; margin-bottom: 22px; border: 1px solid var(--border); }
+  .profile-summary p { font-size: 14px; color: var(--text-primary); line-height: 1.7; }
+  .decision-banner { border-radius: var(--radius-lg); padding: 24px 28px; margin-bottom: 24px; text-align: center; }
+  .decision-banner h2 { font-size: 24px; letter-spacing: -0.5px; }
+  .decision-banner .label { margin-top: 8px; font-size: 14px; }
+  .decision-green { background: var(--success-light); border: 1.5px solid var(--success-border); }
+  .decision-blue { background: var(--primary-light); border: 1.5px solid var(--primary-border); }
+  .decision-amber { background: var(--warning-light); border: 1.5px solid var(--warning-border); }
+  .decision-red { background: var(--danger-light); border: 1.5px solid var(--danger-border); }
+  .copy-btn { position: relative; }
+  .copy-tip { position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%); background: var(--text-primary); color: white; font-size: 11px; padding: 4px 10px; border-radius: 4px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .copy-tip.show { opacity: 1; }
+  .page-header { margin-bottom: 36px; }
+  .page-header .back-link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text-secondary); cursor: pointer; margin-bottom: 14px; border: none; background: none; padding: 0; font-family: inherit; transition: color 0.15s; }
+  .page-header .back-link:hover { color: var(--primary); }
+  .diff-select-group { display: flex; flex-direction: column; gap: 10px; }
+  .diff-option { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border: 1.5px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: all 0.15s ease; }
+  .diff-option:hover { border-color: var(--primary-border); background: var(--primary-light); }
+  .diff-option.selected { border-color: var(--primary); background: var(--primary-light); }
+  .diff-option input { margin-top: 2px; accent-color: var(--primary); flex-shrink: 0; }
+  .calc-preview { background: #f9fafb; border-radius: var(--radius); padding: 16px 20px; margin-top: 10px; border: 1px solid var(--border); }
+  .calc-preview-title { font-size: 12px; color: var(--text-tertiary); margin-bottom: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .calc-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; }
+  .calc-row span:first-child { color: var(--text-secondary); }
+  .calc-row span:last-child { font-weight: 600; }
+  .calc-divider { border-top: 1px solid var(--border); margin: 8px 0; }
+  .calc-highlight { color: var(--primary); }
+  .calc-negative { color: var(--danger); }
+  .calc-warning { color: var(--warning); }
+  .keyword-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .keyword-table th, .keyword-table td { padding: 9px 11px; border: 1px solid var(--border); text-align: left; }
+  .keyword-table th { background: #f9fafb; font-weight: 600; font-size: 12px; color: var(--text-secondary); }
+  .keyword-table td input, .keyword-table td select { width: 100%; padding: 5px 7px; border: 1px solid var(--border); border-radius: 4px; font-size: 12px; }
+  .keyword-table .row-actions { text-align: center; }
+  .keyword-table .row-actions button { padding: 2px 8px; font-size: 11px; }
+  .collapsible-header { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px; }
+  .collapsible-header .arrow { transition: transform 0.2s; display: inline-block; }
+  .collapsible-header .arrow.open { transform: rotate(90deg); }
+  .collapsible-body { overflow: hidden; transition: max-height 0.3s ease; max-height: 2000px; }
+  .collapsible-body.collapsed { max-height: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; min-height: 100vh; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* Nav */
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; height: 56px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .topbar-logo { font-size: 15px; font-weight: 500; color: var(--text); display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .topbar-logo img { height: 32px; width: auto; }
+  .topbar-logo span { color: var(--accent); }
+  .topbar-right { display: flex; align-items: center; gap: 16px; }
+  .version-info { font-size: 12px; color: var(--text3); text-align: right; line-height: 1.4; }
+  .progress-steps { display: flex; align-items: center; gap: 4px; }
+  .step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-md); transition: background 0.2s; }
+  .step-dot.done { background: var(--accent); }
+  .step-dot.active { background: var(--accent); width: 20px; border-radius: 4px; }
+
+  /* Layout */
+  .container { max-width: 780px; margin: 0 auto; padding: 40px 24px 80px; }
+  .container-wide { max-width: 960px; margin: 0 auto; padding: 40px 24px 80px; }
+
+  /* Card */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 28px 32px; box-shadow: var(--shadow); }
+  .card + .card { margin-top: 16px; }
+  .card-sm { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; }
+
+  /* Typography */
+  h1 { font-size: 26px; font-weight: 500; line-height: 1.3; }
+  h2 { font-size: 18px; font-weight: 500; }
+  h3 { font-size: 15px; font-weight: 500; }
+  .subtitle { color: var(--text2); font-size: 15px; margin-top: 8px; line-height: 1.7; }
+  .label { font-size: 13px; color: var(--text2); }
+  .hint { font-size: 12px; color: var(--text3); margin-top: 4px; }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 22px; border-radius: var(--radius); font-size: 14px; font-weight: 500; cursor: pointer; border: 1px solid var(--border-md); background: var(--surface); color: var(--text); transition: all 0.15s; text-decoration: none; }
+  .btn:hover { border-color: var(--border-md); background: var(--surface2); }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+  .btn-lg { padding: 13px 32px; font-size: 15px; border-radius: var(--radius-lg); }
+  .btn-outline { border-color: var(--accent); color: var(--accent); background: transparent; }
+  .btn-outline:hover { background: var(--accent); color: #fff; }
+  .btn-remove-kw { background: none; border: none; color: #dc2626; font-size: 18px; cursor: pointer; padding: 0 4px; }
+  .btn-sm { padding: 6px 14px; font-size: 13px; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Form */
+  .form-group { margin-bottom: 20px; }
+  .form-label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+  .form-label .required { color: var(--danger); margin-left: 2px; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--border-md); border-radius: var(--radius); font-size: 14px; background: var(--surface); color: var(--text); outline: none; transition: border-color 0.15s; font-family: inherit;
+  }
+  input[type=text]:focus, input[type=number]:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 80px; }
+  .input-group { display: flex; align-items: center; gap: 0; }
+  .input-group input { border-radius: var(--radius) 0 0 var(--radius); }
+  .input-suffix { padding: 9px 12px; background: var(--surface2); border: 1px solid var(--border-md); border-left: none; border-radius: 0 var(--radius) var(--radius) 0; color: var(--text2); font-size: 14px; white-space: nowrap; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  @media (max-width: 600px) { .form-row, .form-row3 { grid-template-columns: 1fr; } }
+
+  /* Radio cards */
+  .radio-group { display: flex; flex-direction: column; gap: 8px; }
+  .radio-card { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border: 1.5px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: all 0.15s; }
+  .radio-card:hover { border-color: var(--accent-border); background: var(--accent-light); }
+  .radio-card.selected { border-color: var(--accent); background: var(--accent-light); }
+  .radio-card input[type=radio] { margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; }
+  .radio-card-content { flex: 1; }
+  .radio-card-label { font-weight: 500; font-size: 14px; }
+  .radio-card-desc { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  /* Badge */
+  .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+  .badge-blue { background: var(--accent-light); color: var(--accent); border: 1px solid var(--accent-border); }
+  .badge-green { background: var(--success-light); color: var(--success); }
+  .badge-amber { background: var(--warning-light); color: var(--warning); }
+  .badge-red { background: var(--danger-light); color: var(--danger); }
+  .badge-gray { background: var(--surface2); color: var(--text2); }
+
+  /* Score display */
+  .score-ring { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+  .score-big { font-size: 48px; font-weight: 500; color: var(--accent); line-height: 1; }
+  .score-max { font-size: 20px; color: var(--text3); }
+  .dim-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dim-score-item { background: var(--surface2); border-radius: var(--radius); padding: 12px 16px; }
+  .dim-score-item .ds-label { font-size: 13px; color: var(--text2); }
+  .dim-score-item .ds-val { font-size: 22px; font-weight: 500; color: var(--text); margin-top: 2px; }
+  .score-bar-wrap { margin-top: 6px; height: 4px; background: var(--border); border-radius: 2px; }
+  .score-bar { height: 4px; border-radius: 2px; background: var(--accent); transition: width 0.4s; }
+
+  /* Profit table */
+  .profit-table { width: 100%; border-collapse: collapse; }
+  .profit-table td { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .profit-table td:last-child { text-align: right; font-weight: 500; }
+  .profit-table tr:last-child td { border-bottom: none; }
+  .profit-table .profit-positive { color: var(--success); }
+  .profit-table .profit-negative { color: var(--danger); }
+  .profit-table .profit-warning { color: var(--warning); }
+
+  /* Alert */
+  .alert { padding: 12px 16px; border-radius: var(--radius); font-size: 13px; display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; }
+  .alert-danger { background: var(--danger-light); color: var(--danger); border: 1px solid #fecaca; }
+  .alert-warning { background: var(--warning-light); color: var(--warning); border: 1px solid #fde68a; }
+  .alert-success { background: var(--success-light); color: var(--success); border: 1px solid #a7f3d0; }
+  .alert-info { background: var(--accent-light); color: var(--accent); border: 1px solid var(--accent-border); }
+  .alert-icon { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+
+  /* Model card */
+  .model-card { border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 20px 24px; }
+  .model-card.primary-model { border-color: var(--accent); background: var(--accent-light); }
+  .model-card.secondary-model { border-color: var(--border-md); }
+  .model-card.not-recommended { border-color: var(--border); background: var(--surface2); opacity: 0.7; }
+  .model-tag { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px; display: inline-block; margin-bottom: 8px; }
+  .model-tag.primary-tag { background: var(--accent); color: white; }
+  .model-tag.secondary-tag { background: var(--surface2); color: var(--text2); border: 1px solid var(--border-md); }
+  .model-tag.not-tag { background: var(--surface2); color: var(--text3); }
+  .model-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 600px) { .model-grid { grid-template-columns: 1fr; } }
+
+  /* Section divider */
+  .section-divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+  .section-title { font-size: 13px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 16px; }
+
+  /* Report */
+  .report-content { font-size: 14px; line-height: 1.8; color: var(--text); }
+  .report-content h1 { font-size: 20px; margin-bottom: 20px; }
+  .report-content h2 { font-size: 16px; margin: 20px 0 10px; color: var(--text); border-left: 3px solid var(--accent); padding-left: 10px; }
+  .report-content p { margin-bottom: 10px; }
+  .report-content ul { margin: 8px 0 10px 20px; }
+  .report-content li { margin-bottom: 4px; }
+  .report-content table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+  .report-content table th, .report-content table td { padding: 8px 12px; border: 1px solid var(--border-md); text-align: left; }
+  .report-content table th { background: var(--surface2); font-weight: 500; }
+  .report-content table td:last-child { text-align: right; }
+
+  /* Homepage */
+  .hero { text-align: center; padding: 60px 0 40px; }
+  .hero h1 { font-size: 32px; line-height: 1.3; max-width: 600px; margin: 0 auto; }
+  .hero .subtitle { max-width: 560px; margin: 16px auto 0; font-size: 15px; }
+  .hero-btns { display: flex; gap: 12px; justify-content: center; margin-top: 28px; flex-wrap: wrap; }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 48px; }
+  @media (max-width: 640px) { .features { grid-template-columns: 1fr; } }
+  .feature-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px; }
+  .feature-icon { font-size: 22px; margin-bottom: 12px; }
+  .feature-card h3 { font-size: 14px; margin-bottom: 6px; }
+  .feature-card p { font-size: 13px; color: var(--text2); line-height: 1.6; }
+  .flow-steps { display: flex; align-items: center; gap: 0; margin: 32px 0 16px; flex-wrap: wrap; justify-content: center; }
+  .flow-step { display: flex; flex-direction: column; align-items: center; padding: 8px 12px; }
+  .flow-step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-light); color: var(--accent); font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center; }
+  .flow-step-label { font-size: 12px; color: var(--text2); margin-top: 4px; text-align: center; }
+  .flow-arrow { color: var(--text3); font-size: 14px; padding: 0 4px; }
+
+  /* Loading */
+  .loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 200; gap: 16px; }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 14px; color: var(--text2); }
+
+  /* Misc */
+  .text-center { text-align: center; }
+  .mt-8 { margin-top: 8px; }
+  .mt-16 { margin-top: 16px; }
+  .mt-24 { margin-top: 24px; }
+  .mt-32 { margin-top: 32px; }
+  .mb-8 { margin-bottom: 8px; }
+  .mb-16 { margin-bottom: 16px; }
+  .flex { display: flex; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; }
+  .flex-end { display: flex; justify-content: flex-end; }
+  .gap-8 { gap: 8px; }
+  .gap-12 { gap: 12px; }
+  .question-header { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .question-num { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: white; font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .question-title { font-size: 15px; font-weight: 500; }
+  .profile-summary { background: var(--surface2); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; }
+  .profile-summary p { font-size: 14px; color: var(--text); line-height: 1.7; }
+  .decision-banner { border-radius: var(--radius-lg); padding: 20px 24px; margin-bottom: 20px; text-align: center; }
+  .decision-banner h2 { font-size: 22px; }
+  .decision-banner .label { margin-top: 6px; font-size: 14px; }
+  .decision-green { background: var(--success-light); border: 1.5px solid #a7f3d0; }
+  .decision-blue { background: var(--accent-light); border: 1.5px solid var(--accent-border); }
+  .decision-amber { background: var(--warning-light); border: 1.5px solid #fde68a; }
+  .decision-red { background: var(--danger-light); border: 1.5px solid #fecaca; }
+  .copy-btn { position: relative; }
+  .copy-tip { position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%); background: var(--text); color: white; font-size: 11px; padding: 4px 10px; border-radius: 4px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .copy-tip.show { opacity: 1; }
+  .page-header { margin-bottom: 32px; }
+  .page-header .back-link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text2); cursor: pointer; margin-bottom: 12px; border: none; background: none; padding: 0; }
+  .page-header .back-link:hover { color: var(--accent); }
+  .diff-select-group { display: flex; flex-direction: column; gap: 8px; }
+  .diff-option { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: all 0.15s; }
+  .diff-option:hover { border-color: var(--accent-border); background: var(--accent-light); }
+  .diff-option.selected { border-color: var(--accent); background: var(--accent-light); }
+  .diff-option input { margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; }
+  .calc-preview { background: var(--surface2); border-radius: var(--radius); padding: 14px 18px; margin-top: 8px; }
+  .calc-preview-title { font-size: 12px; color: var(--text3); margin-bottom: 8px; font-weight: 500; }
+  .calc-row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
+  .calc-row span:first-child { color: var(--text2); }
+  .calc-row span:last-child { font-weight: 500; }
+  .calc-divider { border-top: 1px solid var(--border); margin: 6px 0; }
+  .calc-highlight { color: var(--accent); }
+  .calc-negative { color: var(--danger); }
+  .calc-warning { color: var(--warning); }
+  .keyword-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .keyword-table th, .keyword-table td { padding: 8px 10px; border: 1px solid var(--border-md); text-align: left; }
+  .keyword-table th { background: var(--surface2); font-weight: 500; }
+  .keyword-table td input, .keyword-table td select { width: 100%; padding: 4px 6px; border: 1px solid var(--border-md); border-radius: 4px; font-size: 12px; }
+  .keyword-table .row-actions { text-align: center; }
+  .keyword-table .row-actions button { padding: 2px 8px; font-size: 11px; }
+  .collapsible-header { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px; }
+  .collapsible-header .arrow { transition: transform 0.2s; display: inline-block; }
+  .collapsible-header .arrow.open { transform: rotate(90deg); }
+  .collapsible-body { overflow: hidden; transition: max-height 0.3s ease; max-height: 2000px; }
+  .collapsible-body.collapsed { max-height: 0; }
+</style>
+</head>
+<body>
+
+<!-- Top Navigation -->
+<div class="topbar">
+  <div class="topbar-logo" id="btn-logo">
+    <div class="logo-icon">✦</div>
+    <span>选品决策工作台</span>
+  </div>
+  <div class="topbar-right">
+    <div class="version-badge">V0.4 · 2026-05-08</div>
+    <div class="progress-steps" id="progressSteps"></div>
+  </div>
+</div>
+
+<!-- Loading overlay -->
+<div class="loading-overlay" id="loadingOverlay" style="display:none">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingText">正在生成报告...</div>
+</div>
+
+<!-- ===== PAGE: HOME ===== -->
+<div id="page-home" class="page active">
+  <div class="container">
+    <div class="hero">
+      <h1>让选品从拍脑袋<br>变成可计算、可复盘的决策流程</h1>
+      <p class="subtitle">V0.4 全新设计升级：更现代的视觉体验，更流畅的交互。在进入备货前，算清楚真实盈利条件。</p>
+      <div class="hero-btns">
+        <button class="btn btn-primary btn-lg" id="btn-start-diagnosis">开始智能诊断</button>
+        <button class="btn btn-lg" id="btn-direct-evaluate">直接评估产品</button>
+      </div>
+    </div>
+
+    <div class="flow-steps">
+      <div class="flow-step"><div class="flow-step-num">1</div><div class="flow-step-label">卖家画像<br>诊断</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><div class="flow-step-num">2</div><div class="flow-step-label">选品模型<br>推荐</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><div class="flow-step-num">3</div><div class="flow-step-label">产品数据<br>录入</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><div class="flow-step-num">4</div><div class="flow-step-label">自动<br>评分</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step"><div class="flow-step-num">5</div><div class="flow-step-label">决策<br>报告</div></div>
+    </div>
+
+    <div class="features">
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <h3>综合判断，不只看销量</h3>
+        <p>从需求规模、竞争强度、利润空间、差异化空间和风险系数五大维度全面评估一个产品。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🎯</div>
+        <h3>不同卖家适合不同打法</h3>
+        <p>工厂型、品牌型、广告型、稳健型——系统根据你的资源和能力，推荐最适合你的选品模型。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📋</div>
+        <h3>输出可用于决策的报告</h3>
+        <p>最终生成结构化选品决策报告，说清楚这个产品值不值得做、最大风险是什么、如何测试。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE: DIAGNOSIS ===== -->
+<div id="page-diagnosis" class="page">
+  <div class="container">
+    <div class="page-header">
+      <button class="back-link" id="btn-diagnosis-back">← 返回首页</button>
+      <h1>卖家画像诊断</h1>
+      <p class="subtitle">回答 8 个问题，系统会根据你的资源和能力推荐最适合你的选品模型。</p>
+    </div>
+    <div id="diagnosisForm"></div>
+    <div class="mt-24 flex-end">
+      <button class="btn btn-primary btn-lg" id="btn-submit-diagnosis">查看选品模型推荐 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE: MODEL RESULT ===== -->
+<div id="page-model-result" class="page">
+  <div class="container">
+    <div class="page-header">
+      <button class="back-link" id="btn-modelresult-back">← 重新诊断</button>
+      <h1>你的选品模型推荐</h1>
+      <p class="subtitle">根据你的卖家画像，系统推荐以下选品模型。</p>
+    </div>
+    <div id="modelResultContent"></div>
+    <div class="mt-24 flex-end">
+      <button class="btn btn-primary btn-lg" id="btn-to-evaluate">开始评估产品 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE: EVALUATE ===== -->
+<div id="page-evaluate" class="page">
+  <div class="container">
+    <div class="page-header">
+      <button class="back-link" id="btn-evaluate-back">← 返回模型推荐</button>
+      <h1>产品数据录入</h1>
+      <p class="subtitle">手动填写候选产品的基础数据，系统将自动计算利润和评分。</p>
+    </div>
+
+    <form id="evaluateForm" onsubmit="return false">
+      <!-- 基础信息 -->
+      <div class="card">
+        <h3 class="mb-16">基础信息</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">产品名称 <span class="required">*</span></label>
+            <input type="text" id="product_name" placeholder="例如：Silicone Ice Ball Mold">
+          </div>
+          <div class="form-group">
+            <label class="form-label">产品类目</label>
+            <input type="text" id="category" placeholder="例如：Kitchen & Dining">
+          </div>
+        </div>
+        <div class="form-row3">
+          <div class="form-group">
+            <label class="form-label">目标售价 <span class="required">*</span></label>
+            <div class="input-group">
+              <input type="number" id="target_price" placeholder="19.99" step="0.01" min="0">
+              <span class="input-suffix">USD</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">首页竞品均价</label>
+            <div class="input-group">
+              <input type="number" id="competitor_avg_price" placeholder="18.99" step="0.01" min="0">
+              <span class="input-suffix">USD</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">首页竞品平均评分</label>
+            <div class="input-group">
+              <input type="number" id="avg_rating" placeholder="4.2" step="0.1" min="1" max="5">
+              <span class="input-suffix">/ 5</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 成本信息 -->
+      <div class="card">
+        <h3 class="mb-16">成本信息</h3>
+        <div class="form-row3">
+          <div class="form-group">
+            <label class="form-label">产品成本 <span class="required">*</span></label>
+            <div class="input-group">
+              <input type="number" id="product_cost" placeholder="5.50" step="0.01" min="0">
+              <span class="input-suffix">USD</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">头程成本</label>
+            <div class="input-group">
+              <input type="number" id="shipping_cost" placeholder="1.20" step="0.01" min="0">
+              <span class="input-suffix">USD</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">FBA 费用</label>
+            <div class="input-group">
+              <input type="number" id="fba_fee" placeholder="3.50" step="0.01" min="0">
+              <span class="input-suffix">USD</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">平台佣金比例</label>
+            <div class="input-group">
+              <input type="number" id="referral_fee_rate" value="15" step="0.5" min="0" max="100">
+              <span class="input-suffix">%</span>
+            </div>
+          </div>
+          <div></div>
+        </div>
+
+        <!-- 实时利润预览 -->
+        <div class="calc-preview" id="calcPreview">
+          <div class="calc-preview-title">利润估算（实时）</div>
+          <div id="calcPreviewRows"><div style="font-size:13px;color:var(--text3);">请填写上方目标售价以查看利润估算</div></div>
+        </div>
+      </div>
+
+      <!-- 市场信息 -->
+      <div class="card">
+        <h3 class="mb-16">市场信息</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">预估月销量 <span class="required">*</span></label>
+            <div class="input-group">
+              <input type="number" id="estimated_monthly_sales" placeholder="1200" min="0">
+              <span class="input-suffix">件/月</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">核心关键词月搜索量</label>
+            <div class="input-group">
+              <input type="number" id="keyword_search_volume" placeholder="8000" min="0">
+              <span class="input-suffix">次/月</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 竞争信息 -->
+      <div class="card">
+        <h3 class="mb-16">竞争信息</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">首页竞品平均评论数 <span class="required">*</span></label>
+            <input type="number" id="avg_review_count" placeholder="450" min="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">品牌集中度 <span class="required">*</span></label>
+            <select id="brand_concentration">
+              <option value="">请选择...</option>
+              <option value="low">低 — 首页品牌分散</option>
+              <option value="medium">中等 — 有几个强势品牌</option>
+              <option value="high">高 — 头部品牌明显垄断</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 广告信息 -->
+      <div class="card">
+        <h3 class="mb-16">广告信息</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">预估 CPC</label>
+            <div class="input-group">
+              <input type="number" id="estimated_cpc" placeholder="0.85" step="0.01" min="0">
+              <span class="input-suffix">USD</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">预估广告 ACOS <span class="required">*</span></label>
+            <div class="input-group">
+              <input type="number" id="estimated_acos" placeholder="30" step="0.5" min="0" max="100">
+              <span class="input-suffix">%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 费用补充 -->
+      <div class="card">
+        <h3 class="mb-16">费用补充与目标利润</h3>
+        <div class="form-row3">
+          <div class="form-group">
+            <label class="form-label">Coupon 折扣率</label>
+            <div class="input-group">
+              <input type="number" id="coupon_rate" value="0" step="1" min="0" max="100">
+              <span class="input-suffix">%</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">退货/损耗率</label>
+            <div class="input-group">
+              <input type="number" id="return_loss_rate" value="0" step="1" min="0" max="100">
+              <span class="input-suffix">%</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">其他单件费用</label>
+            <div class="input-group">
+              <input type="number" id="other_fee_per_unit" value="0" step="0.01" min="0">
+              <span class="input-suffix">USD</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-row3">
+          <div class="form-group">
+            <label class="form-label">目标净利率</label>
+            <div class="input-group">
+              <input type="number" id="target_net_margin" value="10" step="1" min="0" max="100">
+              <span class="input-suffix">%</span>
+            </div>
+          </div>
+          <div></div>
+          <div></div>
+        </div>
+      </div>
+
+      <!-- 关键词结构 -->
+      <div class="card">
+        <div class="collapsible-header" onclick="toggleSection('keywordSection', this)">
+          <div class="arrow open" id="keywordSectionArrow">▶</div>
+          <h3 style="margin-bottom:0;">关键词结构</h3>
+        </div>
+        <div class="hint mb-8">一个产品通常不只对应一个核心关键词。请添加 3–10 个关键词。</div>
+        <div style="margin-bottom:12px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="fillSampleKeywords()">📋 填入示例关键词</button>
+        </div>
+        <div class="collapsible-body" id="keywordSection">
+          <table class="keyword-table" id="keywordTable">
+            <thead><tr><th>关键词</th><th>月搜索量</th><th>预估 CPC</th><th>竞争强度</th><th>相关性</th><th>关键词类型</th><th></th></tr></thead>
+            <tbody id="keywordTableBody"></tbody>
+          </table>
+          <div style="margin-top:10px;display:flex;gap:8px;">
+            <button type="button" class="btn btn-sm" onclick="addKeywordRow()">+ 添加关键词</button>
+            <span style="font-size:12px;color:var(--text3);margin-top:6px;">至少 1 个有效关键词（最多 10 个）</span>
+          </div>
+          <div style="margin-top:16px;">
+            <div style="font-size:12px;color:var(--text2);margin-bottom:8px;">关键词流量分布</div>
+            <canvas id="keywordChart" width="300" height="200" style="background:#f9fafb;border-radius:8px;max-width:100%;"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 差异化 -->
+      <div class="card">
+        <h3 class="mb-16">差异化与风险</h3>
+        <div class="form-group">
+          <label class="form-label">竞品主要差评痛点</label>
+          <textarea id="negative_review_pain_points" placeholder="例如：难清洗、材质薄、包装差、容易破损、尺寸偏小、说明书不清楚"></textarea>
+          <div class="hint">可以粘贴你自己总结的差评关键词或句子</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">你的改良方案</label>
+          <textarea id="improvement_plan" placeholder="例如：加厚材料，优化开合结构，增加防漏盖，升级包装，增加使用说明"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">差异化空间评估 <span class="required">*</span></label>
+          <p class="hint mb-8">根据上方差评痛点和改良方案，判断你的产品差异化程度</p>
+          <div class="diff-select-group" id="diffSelect">
+            <label class="diff-option" data-diff="1">
+              <input type="radio" name="diff_score" value="1">
+              <div><div style="font-weight:500;font-size:14px;">1 分 — 无差评收集，无改良方案</div><div style="font-size:12px;color:var(--text2);margin-top:2px;">基本是纯跟卖或同质化产品</div></div>
+            </label>
+            <label class="diff-option" data-diff="2">
+              <input type="radio" name="diff_score" value="2">
+              <div><div style="font-weight:500;font-size:14px;">2 分 — 有差评痛点，无明确改良</div><div style="font-size:12px;color:var(--text2);margin-top:2px;">知道问题在哪，但还没有解决方案</div></div>
+            </label>
+            <label class="diff-option" data-diff="3">
+              <input type="radio" name="diff_score" value="3">
+              <div><div style="font-weight:500;font-size:14px;">3 分 — 有痛点和改良，方向模糊</div><div style="font-size:12px;color:var(--text2);margin-top:2px;">改良思路有，但表达比较笼统</div></div>
+            </label>
+            <label class="diff-option" data-diff="4">
+              <input type="radio" name="diff_score" value="4">
+              <div><div style="font-weight:500;font-size:14px;">4 分 — 痛点明确，改良方案具体</div><div style="font-size:12px;color:var(--text2);margin-top:2px;">知道改什么，改完有明确卖点</div></div>
+            </label>
+            <label class="diff-option" data-diff="5">
+              <input type="radio" name="diff_score" value="5">
+              <div><div style="font-weight:500;font-size:14px;">5 分 — 痛点明确，方案具体，卖点可视化</div><div style="font-size:12px;color:var(--text2);margin-top:2px;">能用主图/视频清楚表达改良优势</div></div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">风险等级 <span class="required">*</span></label>
+          <select id="risk_level">
+            <option value="">请选择...</option>
+            <option value="low">低风险 — 暂无明显侵权/合规风险</option>
+            <option value="medium">中等风险 — 有一定退货、运输或合规风险</option>
+            <option value="high">高风险 — 侵权、认证、售后或合规风险较高</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-24 flex-end gap-8">
+        <button class="btn" id="btn-evaluate-prev">上一步</button>
+        <button class="btn btn-primary btn-lg" id="btn-submit-evaluate">计算评分 →</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== PAGE: SCORE RESULT ===== -->
+<div id="page-score-result" class="page">
+  <div class="container-wide">
+    <div class="page-header">
+      <button class="back-link" id="btn-scoreresult-back">← 修改数据</button>
+      <h1>评分结果</h1>
+    </div>
+    <div id="scoreResultContent"></div>
+    <div class="mt-24 flex-end gap-8">
+      <button class="btn" id="btn-scoreresult-edit">← 修改数据</button>
+      <button class="btn btn-primary btn-lg" id="btn-gen-report">生成决策报告 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE: REPORT ===== -->
+<div id="page-report" class="page">
+  <div class="container">
+    <div class="page-header">
+      <button class="back-link" id="btn-report-back">← 返回评分结果</button>
+      <h1>选品决策报告</h1>
+    </div>
+    <div id="reportActions" class="flex-between mb-16" style="flex-wrap:wrap;gap:8px;">
+      <div class="label" id="reportMeta"></div>
+      <div class="flex gap-8">
+        <button class="btn btn-sm copy-btn" id="copyBtn">
+          复制全文
+          <span class="copy-tip" id="copyTip">已复制！</span>
+        </button>
+        <button class="btn btn-sm btn-primary" id="btn-report-new">评估新产品</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="report-content" id="reportContent"></div>
+    </div>
+    <div class="mt-16 text-center">
+      <button class="btn btn-primary" id="btn-report-next">✦ 评估下一个产品</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== STATE ====================
+const state = {
+  currentPage: 'home',
+  diagnosisAnswers: {},
+  modelScores: {},
+  mainModel: null,
+  secondaryModels: [],
+  notRecommendedModel: null,
+  sellerProfileSummary: '',
+  productData: {},
+  profitCalc: {},
+  scoreResult: {},
+  reportContent: '',
+  keywords: [],
+  keywordAnalysis: {},
+  simulation: {},
+  scenarioResults: {}
+};
+
+// ==================== NAVIGATION ====================
+const PAGES = ['home', 'diagnosis', 'model-result', 'evaluate', 'score-result', 'report'];
+const STEP_PAGES = ['diagnosis', 'model-result', 'evaluate', 'score-result', 'report'];
+
+function goPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  state.currentPage = id;
+  updateProgress();
+  window.scrollTo(0, 0);
+}
+
+function updateProgress() {
+  const steps = document.getElementById('progressSteps');
+  const idx = STEP_PAGES.indexOf(state.currentPage);
+  if (idx === -1) { steps.innerHTML = ''; return; }
+  steps.innerHTML = STEP_PAGES.map((p, i) => {
+    let cls = 'step-dot';
+    if (i < idx) cls += ' done';
+    else if (i === idx) cls += ' active';
+    return `<div class="${cls}" title="${['诊断','模型','录入','评分','报告'][i]}"></div>`;
+  }).join('');
+}
+
+// ==================== DIAGNOSIS PAGE ====================
+const QUESTIONS = [
+  { num: 1, field: 'seller_type', title: '你现在属于哪类卖家？', options: [
+    { value: 'new_seller', label: '新卖家', desc: '刚开始做亚马逊' },
+    { value: 'experienced_seller', label: '有经验的卖家', desc: '已有亚马逊运营经验' },
+    { value: 'factory_seller', label: '工厂/供应链卖家', desc: '有工厂或自有生产能力' },
+    { value: 'brand_seller', label: '品牌方', desc: '品牌方或想做品牌化产品' },
+    { value: 'operation_team', label: '运营团队', desc: '公司内部选品/运营团队' }
+  ]},
+  { num: 2, field: 'budget_level', title: '单个新品首轮可投入预算大概是多少？', options: [
+    { value: 'low', label: '1 万人民币以内', desc: '预算有限，偏保守' },
+    { value: 'medium', label: '1–5 万人民币', desc: '小批量测试级别' },
+    { value: 'high', label: '5–20 万人民币', desc: '中等资金规模' },
+    { value: 'very_high', label: '20 万人民币以上', desc: '资金较充裕，愿意重投' }
+  ]},
+  { num: 3, field: 'supply_chain', title: '你是否有自有工厂或稳定供应链？', options: [
+    { value: 'none', label: '没有明显供应链优势', desc: '找现货供应商为主' },
+    { value: 'stable_supplier', label: '有稳定供应商', desc: '有长期合作工厂' },
+    { value: 'factory', label: '有自有工厂或深度工厂资源', desc: '可控成本和交期' },
+    { value: 'strong_factory', label: '强供应链 + 开发能力', desc: '可控成本、交期和产品开发' }
+  ]},
+  { num: 4, field: 'development_ability', title: '你是否能对产品做改良？', options: [
+    { value: 'none', label: '基本不能改', desc: '只能找现货' },
+    { value: 'light', label: '轻度改良', desc: '可以改包装、颜色、套装' },
+    { value: 'medium', label: '中度改良', desc: '可以改材质、配件、组合方案' },
+    { value: 'strong', label: '深度开发', desc: '可以改结构、开模或深度开发' }
+  ]},
+  { num: 5, field: 'ads_ability', title: '你的亚马逊广告和关键词能力如何？', options: [
+    { value: 'weak', label: '不擅长广告', desc: '基本不做广告或效果差' },
+    { value: 'normal', label: '一般，会基础投放', desc: '会开广告，但不精通' },
+    { value: 'strong', label: '比较擅长', desc: '能做关键词和广告结构' },
+    { value: 'expert', label: '非常擅长', desc: '能用广告推动自然排名' }
+  ]},
+  { num: 6, field: 'content_ability', title: '你的内容和视觉能力如何？', options: [
+    { value: 'weak', label: '没有明显内容能力', desc: '用基础图片和模板' },
+    { value: 'normal', label: '可以做基础内容', desc: '基础图片和 Listing' },
+    { value: 'strong', label: '能做高质量内容', desc: '高质量主图、A+、视频' },
+    { value: 'expert', label: '站外内容 + 品牌视觉', desc: '社媒、站外、品牌体系' }
+  ]},
+  { num: 7, field: 'product_goal', title: '你更偏好的选品目标是什么？', options: [
+    { value: 'stable_profit', label: '稳定利润', desc: '不追求爆发，稳稳赚' },
+    { value: 'low_risk_test', label: '低风险测试', desc: '先小批量验证，控制风险' },
+    { value: 'fast_growth', label: '快速增长', desc: '愿意承担一定风险换增速' },
+    { value: 'long_term_brand', label: '长期品牌化', desc: '做长线，建产品线和品牌' }
+  ]},
+  { num: 8, field: 'category_base', title: '你是否已有成熟类目或老品基础？', options: [
+    { value: 'none', label: '没有成熟类目', desc: '全新进入' },
+    { value: 'one_category', label: '有一个相对熟悉的类目', desc: '在某个类目有一定积累' },
+    { value: 'multi_category', label: '有多个运营过的类目', desc: '跨类目有经验' },
+    { value: 'strong_existing_products', label: '已有稳定老品和产品线', desc: '有出单基础，做延伸' }
+  ]}
+];
+
+function renderDiagnosisForm() {
+  const container = document.getElementById('diagnosisForm');
+  container.innerHTML = QUESTIONS.map(q => `
+    <div class="card" style="margin-bottom:16px;" id="q-card-${q.field}">
+      <div class="question-header">
+        <div class="question-num">${q.num}</div>
+        <div class="question-title">${q.title}</div>
+      </div>
+      <div class="radio-group">
+        ${q.options.map(opt => `
+          <label class="radio-card" id="rc-${q.field}-${opt.value}" data-field="${q.field}" data-value="${opt.value}">
+            <input type="radio" name="${q.field}" value="${opt.value}">
+            <div class="radio-card-content">
+              <div class="radio-card-label">${opt.label}</div>
+              <div class="radio-card-desc">${opt.desc}</div>
+            </div>
+          </label>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  document.querySelectorAll('.radio-card[data-field]').forEach(el => {
+    el.addEventListener('click', function() {
+      selectAnswer(this.dataset.field, this.dataset.value);
+    });
+  });
+}
+
+function selectAnswer(field, value) {
+  state.diagnosisAnswers[field] = value;
+  QUESTIONS.find(q => q.field === field).options.forEach(opt => {
+    const el = document.getElementById(`rc-${field}-${opt.value}`);
+    if (el) el.classList.toggle('selected', opt.value === value);
+  });
+}
+
+function submitDiagnosis() {
+  const required = QUESTIONS.map(q => q.field);
+  const missing = required.filter(f => !state.diagnosisAnswers[f]);
+  if (missing.length > 0) {
+    alert(`还有 ${missing.length} 个问题未回答，请完成所有问题后提交。`);
+    const firstMissing = document.getElementById(`q-card-${missing[0]}`);
+    if (firstMissing) firstMissing.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  calcModelScores();
+  renderModelResult();
+  goPage('model-result');
+}
+
+// ==================== MODEL SCORING ====================
+const MODEL_NAMES = {
+  boutique_model: '精品卖家模型',
+  factory_model: '工厂出海模型',
+  hidden_profit_model: '隐赚机会模型',
+  keyword_model: '关键词机会模型'
+};
+
+const MODEL_DESCS = {
+  boutique_model: '专注细分、竞争可控的小机会，用差异化表达胜出',
+  factory_model: '把工厂优势转化为亚马逊产品竞争力，深度改良',
+  hidden_profit_model: '寻找稳定利润品，不追热点，控广告成本',
+  keyword_model: '用关键词机会反推产品，广告+SEO驱动增长'
+};
+
+const MODEL_ICONS = {
+  boutique_model: '✦',
+  factory_model: '🏭',
+  hidden_profit_model: '💰',
+  keyword_model: '🔍'
+};
+
+function calcModelScores() {
+  const scores = { boutique_model: 0, factory_model: 0, hidden_profit_model: 0, keyword_model: 0 };
+  const a = state.diagnosisAnswers;
+
+  const st = { new_seller: { boutique_model:2, hidden_profit_model:2 }, experienced_seller: { boutique_model:2, keyword_model:2, hidden_profit_model:1 }, factory_seller: { factory_model:4, boutique_model:1 }, brand_seller: { boutique_model:2, factory_model:1, keyword_model:1 }, operation_team: { keyword_model:2, boutique_model:2, hidden_profit_model:1 } };
+  const bl = { low: { hidden_profit_model:2, boutique_model:1 }, medium: { boutique_model:2, hidden_profit_model:2, keyword_model:1 }, high: { keyword_model:2, factory_model:2, boutique_model:1 }, very_high: { factory_model:3, keyword_model:2 } };
+  const sc = { none: { boutique_model:2, keyword_model:1 }, stable_supplier: { boutique_model:2, hidden_profit_model:1, keyword_model:1 }, factory: { factory_model:4, boutique_model:1 }, strong_factory: { factory_model:5, keyword_model:1 } };
+  const da = { none: { hidden_profit_model:2, keyword_model:1 }, light: { boutique_model:2, hidden_profit_model:1 }, medium: { boutique_model:2, factory_model:2 }, strong: { factory_model:4, boutique_model:1 } };
+  const aa = { weak: { hidden_profit_model:2, boutique_model:1 }, normal: { boutique_model:2, hidden_profit_model:1 }, strong: { keyword_model:4, boutique_model:1 }, expert: { keyword_model:5, boutique_model:1 } };
+  const ca = { weak: { hidden_profit_model:2 }, normal: { boutique_model:2, hidden_profit_model:1 }, strong: { boutique_model:2, keyword_model:1, factory_model:1 }, expert: { boutique_model:2, keyword_model:2, factory_model:1 } };
+  const pg = { stable_profit: { hidden_profit_model:4, boutique_model:1 }, low_risk_test: { boutique_model:3, hidden_profit_model:2 }, fast_growth: { keyword_model:3, boutique_model:1 }, long_term_brand: { factory_model:2, boutique_model:2, keyword_model:1 } };
+  const cb = { none: { boutique_model:2, hidden_profit_model:1 }, one_category: { boutique_model:2, keyword_model:1 }, multi_category: { keyword_model:2, boutique_model:2 }, strong_existing_products: { keyword_model:2, factory_model:2, boutique_model:1 } };
+
+  [st, bl, sc, da, aa, ca, pg, cb].forEach(bonusMap => {
+    const bonus = bonusMap[a[Object.keys(bonusMap)[0]] || Object.keys(bonusMap)[0]] || bonusMap[Object.values(a)[0]];
+    if (!bonus) return;
+    for (const [k, v] of Object.entries(bonus)) { if (scores[k] !== undefined) scores[k] += v; }
+  });
+
+  state.modelScores = scores;
+  const sorted = Object.entries(scores).sort((a,b) => b[1]-a[1]);
+  state.mainModel = sorted[0][0];
+  state.secondaryModels = [sorted[1][0], sorted[2][0]];
+  state.notRecommendedModel = sorted[3][0];
+  state.sellerProfileSummary = buildProfileSummary(a);
+}
+
+function buildProfileSummary(a) {
+  const parts = [];
+  const maps = {
+    seller_type: { new_seller:'新卖家', experienced_seller:'有经验卖家', factory_seller:'工厂型卖家', brand_seller:'品牌方', operation_team:'运营团队' },
+    budget_level: { low:'预算有限（1万以内）', medium:'中等预算（1-5万）', high:'较高预算（5-20万）', very_high:'资金充裕（20万以上）' },
+    supply_chain: { none:'无供应链优势', stable_supplier:'有稳定供应商', factory:'有自有工厂', strong_factory:'强供应链' },
+    development_ability: { none:'产品改良能力弱', light:'可做轻度改良', medium:'可做中度改良', strong:'具备深度开发能力' },
+    ads_ability: { weak:'广告能力弱', normal:'广告能力一般', strong:'广告能力较强', expert:'广告能力极强' },
+    product_goal: { stable_profit:'目标稳定利润', low_risk_test:'偏好低风险测试', fast_growth:'追求快速增长', long_term_brand:'长期品牌化' }
+  };
+  Object.keys(maps).forEach(key => { if (maps[key][a[key]]) parts.push(maps[key][a[key]]); });
+  return parts.filter(Boolean).join('，');
+}
+
+// ==================== MODEL RESULT PAGE ====================
+const MODEL_DIRECTIONS = {
+  boutique_model: ['细分场景产品', '差评痛点改良品', '低竞争高利润小品类', '不需要重资产开发的产品'],
+  factory_model: ['可结构改良的现有品类', '用户愿意为体验付费的产品', '工厂成本优势明显的品类', '差评集中、有改良空间的产品'],
+  hidden_profit_model: ['稳定出单、不追热点的产品', '价格相对稳定的品类', '广告压力不高的细分品类', '评论门槛不太高的产品'],
+  keyword_model: ['用户搜索意图明确的产品', '关键词体系丰富的品类', '可以通过长尾词切入的产品', '广告能推动排名的产品']
+};
+
+function renderModelResult() {
+  const scores = state.modelScores;
+  const main = state.mainModel;
+  const secondary = state.secondaryModels;
+  const notRec = state.notRecommendedModel;
+  const directions = MODEL_DIRECTIONS[main];
+
+  let html = '';
+  html += `<div class="card mb-16"><div class="section-title">你的卖家画像</div><div class="profile-summary"><p>${state.sellerProfileSummary}</p></div></div>`;
+  html += `<div class="model-card primary-model mb-16">
+    <span class="model-tag primary-tag">主模型 · 推荐</span>
+    <div style="font-size:24px;margin-bottom:8px;">${MODEL_ICONS[main]}</div>
+    <h2 style="font-size:20px;margin-bottom:8px;">${MODEL_NAMES[main]}</h2>
+    <p style="font-size:14px;color:var(--text2);margin-bottom:16px;">${MODEL_DESCS[main]}</p>
+    <div class="section-title" style="margin-bottom:8px;">推荐选品方向</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      ${directions.map(d => `<span class="badge badge-blue">${d}</span>`).join('')}
+    </div>
+  </div>`;
+  html += `<div class="model-grid mb-16">`;
+  secondary.forEach(m => {
+    html += `<div class="model-card secondary-model">
+      <span class="model-tag secondary-tag">辅助参考</span>
+      <div style="font-size:18px;margin-bottom:6px;">${MODEL_ICONS[m]}</div>
+      <h3 style="font-size:16px;margin-bottom:4px;">${MODEL_NAMES[m]}</h3>
+      <p style="font-size:13px;color:var(--text2);">${MODEL_DESCS[m]}</p>
+    </div>`;
+  });
+  html += `</div>`;
+  html += `<div class="model-card not-recommended">
+    <span class="model-tag not-tag">暂不建议</span>
+    <h3 style="font-size:15px;margin-bottom:4px;">${MODEL_NAMES[notRec]}</h3>
+    <p style="font-size:13px;color:var(--text3);">根据你目前的资源和能力，不建议优先采用此模型。</p>
+  </div>`;
+  html += `<div class="card mt-16"><div class="section-title">模型匹配分数参考</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      ${Object.entries(scores).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-size:13px;flex:1;">${MODEL_NAMES[k]}</span>
+          <div style="flex:2;height:6px;background:var(--border);border-radius:3px;overflow:hidden;">
+            <div style="height:100%;width:${Math.min(100,v*4)}%;background:${k===main?'var(--accent)':'#94a3b8'};border-radius:3px;"></div>
+          </div>
+          <span style="font-size:13px;font-weight:500;width:24px;text-align:right;">${v}</span>
+        </div>
+      `).join('')}
+    </div>
+  </div>`;
+  document.getElementById('modelResultContent').innerHTML = html;
+}
+
+// ==================== EVALUATE PAGE ====================
+function updateCalcPreview() {
+  const tp = parseFloat(document.getElementById('target_price').value) || 0;
+  const pc = parseFloat(document.getElementById('product_cost').value) || 0;
+  const sc = parseFloat(document.getElementById('shipping_cost').value) || 0;
+  const fba = parseFloat(document.getElementById('fba_fee').value) || 0;
+  const rfr = parseFloat(document.getElementById('referral_fee_rate').value) || 15;
+  const acos = parseFloat(document.getElementById('estimated_acos').value) || 0;
+  const couponRate = parseFloat(document.getElementById('coupon_rate').value) || 0;
+  const returnLossRate = parseFloat(document.getElementById('return_loss_rate').value) || 0;
+  const otherFee = parseFloat(document.getElementById('other_fee_per_unit').value) || 0;
+  const targetNm = parseFloat(document.getElementById('target_net_margin').value) || 10;
+
+  if (!tp) { document.getElementById('calcPreviewRows').innerHTML = '<div style="font-size:13px;color:var(--text3);">请先填写目标售价</div>'; return; }
+
+  const actualSalePrice = tp * (1 - couponRate / 100);
+  const rf = tp * rfr / 100;
+  const returnLoss = actualSalePrice * returnLossRate / 100;
+  const gp = actualSalePrice - pc - sc - fba - rf - returnLoss - otherFee;
+  const gm = actualSalePrice > 0 ? gp / actualSalePrice : 0;
+  const adCost = actualSalePrice * acos / 100;
+  const np = gp - adCost;
+  const nm = actualSalePrice > 0 ? np / actualSalePrice : 0;
+  const maxAcos = actualSalePrice > 0 ? gp / actualSalePrice * 100 : 0;
+  const acosSafetyMargin = maxAcos - acos;
+  const targetAcos = Math.max(0, maxAcos - targetNm);
+  const acosWarn = acos > maxAcos && acos > 0;
+
+  const fmt = v => v >= 0 ? `<span style="color:var(--success);">+$${v.toFixed(2)}</span>` : `<span style="color:var(--danger);">-$${Math.abs(v).toFixed(2)}</span>`;
+  const pct = v => (v*100).toFixed(1) + '%';
+
+  let rows = '';
+  rows += `<div class="calc-row"><span>目标售价</span><span>$${tp.toFixed(2)}</span></div>`;
+  rows += `<div class="calc-row"><span>实际成交价</span><span>$${actualSalePrice.toFixed(2)}</span></div>`;
+  rows += `<div class="calc-row"><span>平台佣金</span><span>-$${rf.toFixed(2)}</span></div>`;
+  if (returnLoss > 0) rows += `<div class="calc-row"><span>退货损耗</span><span>-$${returnLoss.toFixed(2)}</span></div>`;
+  if (otherFee > 0) rows += `<div class="calc-row"><span>其他单件费用</span><span>-$${otherFee.toFixed(2)}</span></div>`;
+  rows += `<div class="calc-divider"></div>`;
+  rows += `<div class="calc-row"><span>广告前毛利</span><span>${fmt(gp)}</span></div>`;
+  rows += `<div class="calc-row"><span>广告前毛利率</span><span style="${gm>=0.25?'color:var(--success)':gm>=0.15?'color:var(--warning)':'color:var(--danger)'}">${pct(gm)}</span></div>`;
+  rows += `<div class="calc-divider"></div>`;
+  rows += `<div class="calc-row"><span>最大可承受ACOS</span><span>${maxAcos > 0 ? maxAcos.toFixed(1)+'%' : '--'}</span></div>`;
+  rows += `<div class="calc-row"><span>目标净利率下可承受ACOS</span><span>${targetAcos.toFixed(1)}%</span></div>`;
+  rows += `<div class="calc-row"><span>预估ACOS</span><span>${acos > 0 ? acos.toFixed(1)+'%' : '--'}</span></div>`;
+  rows += `<div class="calc-row"><span>ACOS安全边际</span><span style="${acosSafetyMargin<0?'color:var(--danger)':acosSafetyMargin<=5?'color:var(--warning)':'color:var(--success)'}">${acosSafetyMargin.toFixed(1)}%</span></div>`;
+  if (acos > 0) {
+    rows += `<div class="calc-divider"></div>`;
+    rows += `<div class="calc-row"><span>广告后净利</span><span>${fmt(np)}</span></div>`;
+    rows += `<div class="calc-row"><span>广告后净利率</span><span style="${nm>=0.05?'color:var(--success)':nm>=0?'color:var(--warning)':'color:var(--danger)'}">${pct(nm)}</span></div>`;
+    if (acosWarn) rows += `<div style="font-size:12px;color:var(--danger);margin-top:6px;">⚠ 预估 ACOS 已超过保本 ACOS，广告后大概率亏损。</div>`;
+  }
+
+  document.getElementById('calcPreviewRows').innerHTML = rows;
+}
+
+// ===== 关键词表格管理 =====
+function addKeywordRow(kw, vol, cpc, comp, rel, type) {
+  const tbody = document.getElementById('keywordTableBody');
+  if (!tbody) return;
+  if (tbody.children.length >= 10) { alert('最多添加 10 个关键词'); return; }
+  
+  const row = document.createElement('tr');
+  row.innerHTML = '<td><input type="text" class="kw-input" value="'+(kw||'')+'" placeholder="关键词"></td>' +
+    '<td><input type="number" class="kw-vol" value="'+(vol||'')+'" placeholder="8000"></td>' +
+    '<td><input type="number" class="kw-cpc" value="'+(cpc||'')+'" step="0.01" placeholder="1.50"></td>' +
+    '<td><select class="kw-comp"><option value="高">高</option><option value="中">中</option><option value="低">低</option></select></td>' +
+    '<td><select class="kw-rel"><option value="强">强</option><option value="中">中</option><option value="弱">弱</option></select></td>' +
+    '<td><select class="kw-type"><option value="主词">主词</option><option value="长尾词">长尾词</option><option value="场景词">场景词</option><option value="属性词">属性词</option></select></td>' +
+    '<td><button type="button" class="btn-remove-kw" onclick="this.closest(\'tr\').remove();updateKeywordChart();">×</button></td>';
+  
+  if (comp) row.querySelector('.kw-comp').value = comp;
+  if (rel) row.querySelector('.kw-rel').value = rel;
+  if (type) row.querySelector('.kw-type').value = type;
+  
+  tbody.appendChild(row);
+  row.querySelectorAll('input,select').forEach(el => el.oninput = updateKeywordChart);
+  updateKeywordChart();
+}
+
+function fillSampleKeywords() {
+  addKeywordRow('ice ball mold', 8500, 1.85, '高', '强', '主词');
+  addKeywordRow('silicone ice cube', 6200, 1.65, '中', '强', '主词');
+  addKeywordRow('ice cube tray for party', 3200, 1.45, '中', '中', '长尾词');
+  addKeywordRow('whiskey ice ball maker', 2800, 1.95, '中', '强', '场景词');
+  addKeywordRow('freezer ice cubes', 1900, 1.25, '低', '中', '长尾词');
+}
+
+function updateKeywordChart() {
+  const tbody = document.getElementById('keywordTableBody');
+  if (!tbody) return;
+  const rows = tbody.querySelectorAll('tr');
+  const canvas = document.getElementById('keywordChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  
+  ctx.clearRect(0, 0, w, h);
+  if (rows.length === 0) {
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('添加关键词后可查看流量分布', w/2, h/2);
+    return;
+  }
+  
+  let totalVol = 0;
+  const data = [];
+  rows.forEach(row => {
+    const kw = row.querySelector('.kw-input').value || '未知';
+    const vol = parseFloat(row.querySelector('.kw-vol').value) || 0;
+    totalVol += vol;
+    data.push({kw, vol});
+  });
+  
+  const colors = ['#2563eb','#059669','#d97706','#dc2626','#7c3aed','#0891b2','#be185d','#65a30d'];
+  let startAngle = -Math.PI/2;
+  data.forEach((d, i) => {
+    const ratio = totalVol > 0 ? d.vol / totalVol : 0;
+    const sliceAngle = ratio * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(w/2, h/2);
+    ctx.arc(w/2, h/2, Math.min(w,h)/2 - 10, startAngle, startAngle + sliceAngle);
+    ctx.closePath();
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fill();
+    startAngle += sliceAngle;
+  });
+  
+  ctx.textAlign = 'left';
+  data.slice(0, 4).forEach((d, i) => {
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fillRect(5, h - 60 + i * 15, 10, 10);
+    ctx.fillStyle = '#374151';
+    ctx.font = '11px sans-serif';
+    ctx.fillText(d.kw.substring(0, 12) + (d.kw.length > 12 ? '..' : '') + ' ' + Math.round(d.vol/totalVol*100) + '%', 18, h - 52 + i * 15);
+  });
+}
+
+function toggleSection(id, header) {
+  const body = document.getElementById(id);
+  const arrow = header.querySelector('.arrow');
+  body.classList.toggle('collapsed');
+  arrow.classList.toggle('open');
+  if (!body.classList.contains('collapsed')) {
+    arrow.textContent = '▶';
+  } else {
+    arrow.textContent = '▶';
+    arrow.style.transform = '';
+  }
+}
+
+function submitEvaluate() {
+  const get = id => document.getElementById(id).value.trim();
+  const getNum = id => parseFloat(document.getElementById(id).value) || 0;
+
+  if (!get('product_name')) { alert('请填写产品名称'); document.getElementById('product_name').focus(); return; }
+  if (!getNum('target_price')) { alert('请填写目标售价'); document.getElementById('target_price').focus(); return; }
+  if (!getNum('product_cost')) { alert('请填写产品成本'); document.getElementById('product_cost').focus(); return; }
+  if (!getNum('estimated_monthly_sales')) { alert('请填写预估月销量'); document.getElementById('estimated_monthly_sales').focus(); return; }
+  const avgRv = document.getElementById('avg_review_count').value.trim();
+  if (avgRv === '') { alert('请填写首页竞品平均评论数'); document.getElementById('avg_review_count').focus(); return; }
+  if (!get('brand_concentration')) { alert('请选择品牌集中度'); return; }
+  if (!get('risk_level')) { alert('请选择风险等级'); return; }
+  const diffRadio = document.querySelector('input[name="diff_score"]:checked');
+  if (!diffRadio) { alert('请选择差异化空间评估等级'); return; }
+
+  const tp = parseFloat(document.getElementById('target_price').value);
+  const pc = getNum('product_cost');
+  const sc = getNum('shipping_cost');
+  const fba = getNum('fba_fee');
+  const rfr = getNum('referral_fee_rate') || 15;
+  const acos = getNum('estimated_acos');
+  const couponRate = getNum('coupon_rate');
+  const returnLossRate = getNum('return_loss_rate');
+  const otherFee = getNum('other_fee_per_unit');
+  const targetNm = getNum('target_net_margin');
+
+  state.productData = {
+    product_name: get('product_name'),
+    category: get('category'),
+    target_price: tp,
+    product_cost: pc,
+    shipping_cost: sc,
+    fba_fee: fba,
+    referral_fee_rate: rfr,
+    estimated_monthly_sales: getNum('estimated_monthly_sales'),
+    keyword_search_volume: getNum('keyword_search_volume'),
+    competitor_avg_price: getNum('competitor_avg_price'),
+    avg_review_count: getNum('avg_review_count'),
+    avg_rating: getNum('avg_rating'),
+    brand_concentration: get('brand_concentration'),
+    estimated_cpc: getNum('estimated_cpc'),
+    estimated_acos: acos,
+    negative_review_pain_points: get('negative_review_pain_points'),
+    improvement_plan: get('improvement_plan'),
+    risk_level: get('risk_level'),
+    differentiation_score_manual: parseInt(diffRadio.value),
+    coupon_rate: couponRate,
+    return_loss_rate: returnLossRate,
+    other_fee_per_unit: otherFee,
+    target_net_margin: targetNm
+  };
+
+  const actualSalePrice = tp * (1 - couponRate / 100);
+  const rf = tp * rfr / 100;
+  const returnLoss = actualSalePrice * returnLossRate / 100;
+  const gp = actualSalePrice - pc - sc - fba - rf - returnLoss - otherFee;
+  const gm = actualSalePrice > 0 ? gp / actualSalePrice : 0;
+  const adCost = actualSalePrice * acos / 100;
+  const np = gp - adCost;
+  const nm = actualSalePrice > 0 ? np / actualSalePrice : 0;
+  const maxAcos = actualSalePrice > 0 ? gp / actualSalePrice * 100 : 0;
+  const acosSafetyMargin = maxAcos - acos;
+  const targetAcos = Math.max(0, maxAcos - targetNm);
+  const acosWarn = acos > maxAcos && acos > 0;
+
+  state.profitCalc = { actualSalePrice, rf, returnLoss, otherFee, gp, gm, adCost, np, nm, maxAcos, acosSafetyMargin, targetAcos, acosWarn };
+
+  const pd = state.productData;
+  const pc2 = state.profitCalc;
+
+  let demandScore = 1;
+  const sales = pd.estimated_monthly_sales;
+  if (sales > 3000) demandScore = 5;
+  else if (sales >= 1000) demandScore = 4;
+  else if (sales >= 500) demandScore = 3;
+  else if (sales >= 100) demandScore = 2;
+  if (pd.keyword_search_volume > 10000) demandScore = Math.min(5, demandScore + 0.5);
+
+  let compScore = 1;
+  const reviews = pd.avg_review_count;
+  if (reviews < 300) compScore = 5;
+  else if (reviews < 800) compScore = 4;
+  else if (reviews < 1500) compScore = 3;
+  else if (reviews < 3000) compScore = 2;
+  else compScore = 1;
+  if (pd.brand_concentration === 'medium') compScore -= 0.5;
+  else if (pd.brand_concentration === 'high') compScore -= 1;
+  compScore = Math.max(1, Math.min(5, compScore));
+
+  let profitScore = 1;
+  if (pc2.gm > 0.45) profitScore = 5;
+  else if (pc2.gm >= 0.35) profitScore = 4;
+  else if (pc2.gm >= 0.25) profitScore = 3;
+  else if (pc2.gm >= 0.15) profitScore = 2;
+  if (pc2.acosWarn) profitScore -= 1;
+  if (pc2.nm < 0.05 && pd.estimated_acos > 0) profitScore -= 0.5;
+  profitScore = Math.max(1, profitScore);
+
+  const diffScore = pd.differentiation_score_manual;
+
+  let riskScore = 3;
+  if (pd.risk_level === 'low') riskScore = 5;
+  else if (pd.risk_level === 'medium') riskScore = 3;
+  else riskScore = 1;
+
+  const WEIGHTS = {
+    boutique_model: { demand: 0.20, competition: 0.30, profit: 0.25, differentiation: 0.20, risk: 0.05 },
+    factory_model: { demand: 0.15, competition: 0.15, profit: 0.25, differentiation: 0.30, risk: 0.15 },
+    hidden_profit_model: { demand: 0.20, competition: 0.25, profit: 0.35, differentiation: 0.10, risk: 0.10 },
+    keyword_model: { demand: 0.30, competition: 0.25, profit: 0.20, differentiation: 0.15, risk: 0.10 }
+  };
+
+  const mainModel = state.mainModel || 'boutique_model';
+  const w = WEIGHTS[mainModel];
+  const overall = demandScore * w.demand + compScore * w.competition + profitScore * w.profit + diffScore * w.differentiation + riskScore * w.risk;
+
+  let decision, decisionClass;
+  if (overall >= 4.2) { decision = '建议重点推进'; decisionClass = 'decision-green'; }
+  else if (overall >= 3.6) { decision = '建议小批量测试'; decisionClass = 'decision-blue'; }
+  else if (overall >= 3.0) { decision = '谨慎观察，需补充验证'; decisionClass = 'decision-amber'; }
+  else if (overall >= 2.5) { decision = '不建议直接进入'; decisionClass = 'decision-amber'; }
+  else { decision = '建议放弃'; decisionClass = 'decision-red'; }
+
+  const warnings = [];
+  if (pc2.np < 0) warnings.push({ type: 'danger', msg: '广告后净利为负，当前售价和成本结构下不建议直接进入。' });
+  if (pc2.acosWarn) warnings.push({ type: 'warning', msg: `预估 ACOS (${pd.estimated_acos}%) 已超过最大可承受 ACOS (${pc2.maxAcos.toFixed(1)}%)，需降低成本、提高售价或优化转化率。` });
+  if (pc2.acosSafetyMargin < 0) warnings.push({ type: 'danger', msg: '预估 ACOS 已超过保本 ACOS，广告后大概率亏损。' });
+  else if (pc2.acosSafetyMargin <= 5) warnings.push({ type: 'warning', msg: 'ACOS 安全边际较低，广告波动或转化下降都可能导致亏损。' });
+  if (pd.risk_level === 'high') warnings.push({ type: 'danger', msg: '该产品存在较高合规、侵权、售后或退货风险，建议先完成风险排查后再推进。' });
+  if (pd.avg_review_count >= 5000) warnings.push({ type: 'warning', msg: '首页竞品平均评论数超过 5000，新品冷启动难度较大，需谨慎评估广告预算和差异化能力。' });
+
+  state.scoreResult = { demandScore, compScore, profitScore, diffScore, riskScore, overall: Math.round(overall * 10) / 10, decision, decisionClass, warnings, mainModel };
+
+  renderScoreResult();
+  goPage('score-result');
+}
+
+// ==================== SCORE RESULT PAGE ====================
+function renderScoreResult() {
+  const s = state.scoreResult;
+  const p = state.productData;
+  const c = state.profitCalc;
+
+  let html = '';
+
+  html += `<div class="decision-banner ${s.decisionClass}">
+    <h2>${s.overall} / 5.0</h2>
+    <div class="label" style="font-size:15px;font-weight:500;margin-top:4px;">${s.decision}</div>
+    <div class="label" style="margin-top:6px;">${p.product_name}  ·  ${MODEL_NAMES[s.mainModel]}</div>
+  </div>`;
+
+  if (s.warnings.length > 0) {
+    s.warnings.forEach(w => {
+      html += `<div class="alert alert-${w.type}"><span class="alert-icon">${w.type==='danger'?'✕':'!'}</span><span>${w.msg}</span></div>`;
+    });
+  }
+
+  html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;">`;
+
+  const dims = [
+    { label: '需求规模', score: s.demandScore, key: 'demand' },
+    { label: '竞争强度', score: s.compScore, key: 'competition' },
+    { label: '利润空间', score: s.profitScore, key: 'profit' },
+    { label: '差异化空间', score: s.diffScore, key: 'diff' },
+    { label: '风险系数', score: s.riskScore, key: 'risk' }
+  ];
+
+  html += `<div class="card"><h3 class="mb-16">五大维度评分</h3>`;
+  dims.forEach(d => {
+    const pct = (d.score / 5) * 100;
+    const color = d.score >= 4 ? 'var(--success)' : d.score >= 3 ? 'var(--accent)' : d.score >= 2 ? 'var(--warning)' : 'var(--danger)';
+    html += `<div style="margin-bottom:14px;">
+      <div class="flex-between mb-8"><span style="font-size:13px;">${d.label}</span><span style="font-weight:500;color:${color};">${d.score.toFixed(1)}</span></div>
+      <div class="score-bar-wrap"><div class="score-bar" style="width:${pct}%;background:${color};"></div></div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  const fmt2 = v => v >= 0 ? `+$${v.toFixed(2)}` : `-$${Math.abs(v).toFixed(2)}`;
+  const pct2 = v => (v * 100).toFixed(1) + '%';
+  html += `<div class="card"><h3 class="mb-16">利润测算</h3>
+    <table class="profit-table">
+      <tr><td>目标售价</td><td>$${p.target_price.toFixed(2)}</td></tr>
+      <tr><td>实际成交价</td><td>$${c.actualSalePrice.toFixed(2)}</td></tr>
+      <tr><td>产品成本</td><td>-$${p.product_cost.toFixed(2)}</td></tr>
+      <tr><td>头程成本</td><td>-$${p.shipping_cost.toFixed(2)}</td></tr>
+      <tr><td>FBA 费用</td><td>-$${p.fba_fee.toFixed(2)}</td></tr>
+      <tr><td>平台佣金 (${p.referral_fee_rate}%)</td><td>-$${c.rf.toFixed(2)}</td></tr>
+      ${c.returnLoss > 0 ? `<tr><td>退货损耗</td><td>-$${c.returnLoss.toFixed(2)}</td></tr>` : ''}
+      ${c.otherFee > 0 ? `<tr><td>其他单件费用</td><td>-$${c.otherFee.toFixed(2)}</td></tr>` : ''}
+      <tr><td><strong>广告前毛利</strong></td><td class="${c.gp>=0?'profit-positive':'profit-negative'}"><strong>${fmt2(c.gp)}</strong></td></tr>
+      <tr><td>广告前毛利率</td><td class="${c.gm>=0.25?'profit-positive':c.gm>=0.15?'profit-warning':'profit-negative'}">${pct2(c.gm)}</td></tr>
+      <tr><td>最大可承受 ACOS</td><td>${c.maxAcos.toFixed(1)}%</td></tr>
+      <tr><td>目标净利率下可承受ACOS</td><td>${c.targetAcos.toFixed(1)}%</td></tr>
+      <tr><td>预估广告 ACOS</td><td class="${p.estimated_acos<=c.maxAcos?'':'profit-warning'}">${p.estimated_acos}%</td></tr>
+      <tr><td>ACOS 安全边际</td><td style="color:${c.acosSafetyMargin<0?'var(--danger)':c.acosSafetyMargin<=5?'var(--warning)':'var(--success)'}">${c.acosSafetyMargin.toFixed(1)}%</td></tr>
+      <tr><td>广告成本</td><td>-$${c.adCost.toFixed(2)}</td></tr>
+      <tr><td><strong>广告后净利</strong></td><td class="${c.np>=0?'profit-positive':'profit-negative'}"><strong>${fmt2(c.np)}</strong></td></tr>
+      <tr><td>广告后净利率</td><td class="${c.nm>=0.05?'profit-positive':c.nm>=0?'profit-warning':'profit-negative'}">${pct2(c.nm)}</td></tr>
+    </table>
+  </div>`;
+
+  html += `</div>`;
+  document.getElementById('scoreResultContent').innerHTML = html;
+}
+
+// ==================== REPORT PAGE ====================
+async function generateReport() {
+  showLoading('正在生成决策报告...');
+
+  const s = state.scoreResult;
+  const p = state.productData;
+  const c = state.profitCalc;
+
+  const reportMd = buildReport(s, p, c);
+  state.reportContent = reportMd;
+
+  setTimeout(() => {
+    hideLoading();
+    document.getElementById('reportMeta').textContent = `${p.product_name}  ·  综合评分 ${s.overall}  ·  ${s.decision}`;
+    document.getElementById('reportContent').innerHTML = markdownToHtml(reportMd);
+    goPage('report');
+  }, 800);
+}
+
+function buildReport(s, p, c) {
+  const mainModelName = MODEL_NAMES[s.mainModel];
+  const fmt = v => v >= 0 ? `+$${v.toFixed(2)}` : `-$${Math.abs(v).toFixed(2)}`;
+  const pct = v => (v * 100).toFixed(1) + '%';
+  const decisionColor = s.overall >= 4.2 ? '✅' : s.overall >= 3.6 ? '🔵' : s.overall >= 3.0 ? '⚠️' : '❌';
+
+  const decisionTexts = {
+    '建议重点推进': `该产品综合评分达到 ${s.overall} 分，建议重点推进。需求基础扎实，利润结构合理，竞争可控，是值得优先资源投入的产品机会。`,
+    '建议小批量测试': `该产品综合评分为 ${s.overall} 分，建议小批量测试验证，不建议直接大规模备货。整体机会存在，但存在部分需要通过实际销售数据验证的不确定性。`,
+    '谨慎观察，需补充验证': `该产品综合评分为 ${s.overall} 分，当前数据支撑力度不足以做出推进决策。建议补充更多竞品调研和关键词数据后再做判断。`,
+    '不建议直接进入': `该产品综合评分仅 ${s.overall} 分，当前条件下不建议直接进入。建议重新评估产品方向或等待市场条件改善。`,
+    '建议放弃': `该产品综合评分为 ${s.overall} 分，综合来看机会有限，建议放弃并寻找更合适的产品机会。`
+  };
+
+  const conclusionText = decisionTexts[s.decision] || '';
+
+  const demandAnalysis = (() => {
+    const sales = p.estimated_monthly_sales;
+    const kw = p.keyword_search_volume;
+    let txt = `预估月销量 ${sales} 件，`;
+    if (sales > 3000) txt += '需求旺盛，市场体量较大，';
+    else if (sales >= 1000) txt += '需求稳定，市场体量合理，';
+    else if (sales >= 500) txt += '需求有限，市场体量偏小，';
+    else txt += '需求较弱，市场体量较小，';
+    if (kw > 0) { txt += `核心关键词月搜索量 ${kw.toLocaleString()} 次，`; if (kw > 10000) txt += '搜索需求旺盛。'; else if (kw > 5000) txt += '搜索需求中等。'; else txt += '搜索量偏低。'; }
+    return txt;
+  })();
+
+  const compAnalysis = (() => {
+    const rev = p.avg_review_count;
+    const bc = p.brand_concentration;
+    const bcMap = { low: '品牌集中度低', medium: '有几个强势品牌', high: '头部品牌明显垄断' };
+    let txt = `首页竞品平均评论数 ${rev}，`;
+    if (rev < 300) txt += '新品进入门槛低。';
+    else if (rev < 800) txt += '有一定难度但有机会。';
+    else if (rev < 1500) txt += '竞争激烈，需要清晰差异化。';
+    else if (rev < 3000) txt += '竞争激烈，冷启动压力大。';
+    else txt += '评论门槛极高，突围难度很大。';
+    txt += `${bcMap[bc] || ''}。`;
+    return txt;
+  })();
+
+  const profitAnalysis = (() => {
+    let txt = `目标售价 $${p.target_price.toFixed(2)}，`;
+    if (c.gm >= 0.35) txt += '利润空间良好，';
+    else if (c.gm >= 0.25) txt += '利润空间中等，';
+    else txt += '利润空间偏紧，';
+    txt += `毛利率 ${pct(c.gm)}，`;
+    if (c.maxAcos > 0) txt += `最大可承受 ACOS ${c.maxAcos.toFixed(1)}%。\n`;
+    if (c.acosSafetyMargin < 0) txt += '⚠ 预估 ACOS 已超过保本 ACOS。\n';
+    else if (c.acosSafetyMargin <= 5) txt += '安全边际较低。\n';
+    if (c.acosWarn) txt += '⚠ 广告投入后将出现亏损，需优化成本。';
+    else if (c.nm < 0.05) txt += `净利率仅 ${pct(c.nm)}，需密切关注广告效率。`;
+    else txt += `净利率 ${pct(c.nm)}，在合理范围内。`;
+    return txt;
+  })();
+
+  const diffAnalysis = (() => {
+    const ds = s.diffScore;
+    const pain = p.negative_review_pain_points;
+    const plan = p.improvement_plan;
+    let txt = '';
+    if (ds >= 4) { txt = '差异化评估较高，产品改良方向明确。'; if (pain) txt += `痛点：${pain}。`; if (plan) txt += `改良：${plan}。`; }
+    else if (ds === 3) { txt = '差异化思路存在，但方向相对笼统，需进一步细化。'; }
+    else if (ds === 2) { txt = '已观察到痛点，但尚未形成具体改良方案。'; }
+    else { txt = '差异化评估较低，同质化风险高。'; }
+    return txt;
+  })();
+
+  const riskText = (() => {
+    const parts = [];
+    if (c.np < 0) parts.push('广告后净利为负。');
+    if (c.acosWarn) parts.push(`ACOS 超过可承受线。`);
+    if (p.risk_level === 'high') parts.push('存在较高合规/侵权风险。');
+    else if (p.risk_level === 'medium') parts.push('存在一定风险，需关注。');
+    if (p.avg_review_count >= 5000) parts.push('冷启动难度极大。');
+    if (parts.length === 0) parts.push('未发现一票否决性风险。');
+    return parts.map((p, i) => `${i+1}. ${p}`).join('\n');
+  })();
+
+  const approach = (() => {
+    const m = s.mainModel;
+    if (m === 'boutique_model') return '采用精品改良打法：主图突出差异化卖点，广告优先测试长尾词，以差异化提升点击率和转化率。';
+    if (m === 'factory_model') return '采用工厂出海打法：重点做结构改良和品质升级，把差评痛点转化为核心卖点，用成本优势保证利润空间。';
+    if (m === 'hidden_profit_model') return '采用隐赚稳健打法：控制广告成本，优先开发自然流量，避免价格战，保住利润空间优先。';
+    return '采用关键词驱动打法：锁定有搜索量但竞争错配的关键词，通过广告结构分层推动自然排名提升。';
+  })();
+
+  const testBatch = p.estimated_monthly_sales > 2000 ? '300–500 件' : '100–300 件';
+
+  return `# 选品决策报告
+
+## 1. 结论
+
+${decisionColor} **${s.decision}**
+
+${conclusionText}
+
+> 评估产品：**${p.product_name}**${p.category ? ` · ${p.category}` : ''}  
+> 推荐模型：**${mainModelName}**  
+> 综合评分：**${s.overall} / 5.0**
+
+## 2. 评分概览
+
+| 维度 | 分数 | 说明 |
+|------|-----:|------|
+| 需求规模 | ${s.demandScore.toFixed(1)} | 月销量 ${p.estimated_monthly_sales} 件 |
+| 竞争强度 | ${s.compScore.toFixed(1)} | 均评论数 ${p.avg_review_count} |
+| 利润空间 | ${s.profitScore.toFixed(1)} | 毛利率 ${pct(c.gm)}，净利率 ${pct(c.nm)} |
+| 差异化空间 | ${s.diffScore.toFixed(1)} | 用户评估 |
+| 风险系数 | ${s.riskScore.toFixed(1)} | 风险等级：${p.risk_level==='low'?'低':p.risk_level==='medium'?'中':'高'} |
+| **综合评分** | **${s.overall}** | 基于 ${mainModelName} |
+
+## 3. 机会判断
+
+${demandAnalysis}
+
+## 4. 利润判断
+
+${profitAnalysis}
+
+**利润结构明细：**
+- 目标售价：$${p.target_price.toFixed(2)}
+- 实际成交价：$${c.actualSalePrice.toFixed(2)}
+- 产品成本：$${p.product_cost.toFixed(2)}
+- 头程成本：$${p.shipping_cost.toFixed(2)}
+- FBA 费用：$${p.fba_fee.toFixed(2)}
+- 平台佣金 (${p.referral_fee_rate}%)：$${c.rf.toFixed(2)}
+- **广告前毛利：${fmt(c.gp)}（${pct(c.gm)}）**
+- 最大可承受 ACOS：**${c.maxAcos.toFixed(1)}%**
+- 预估 ACOS：${p.estimated_acos}%
+- ACOS 安全边际：${c.acosSafetyMargin.toFixed(1)}%
+- 广告后净利：${fmt(c.np)}（${pct(c.nm)}）
+
+## 5. 竞争判断
+
+${compAnalysis}
+
+## 6. 差异化判断
+
+${diffAnalysis}
+
+## 7. 风险提醒
+
+${riskText}
+
+## 8. 推荐打法
+
+${approach}
+
+## 9. 首批测试建议
+
+建议首批 **${testBatch}** 测试，周期 **14–30 天**。
+
+重点观察：广告 CTR/CVR、实际 ACOS、自然排名变化、差评内容、实际月销量与预估是否吻合。
+
+## 10. 建议进一步验证
+
+1. 核心关键词真实 CPC（Helium 10 / 卖家精灵验证）
+2. 首页竞品实际月销量（BSR 历史趋势）
+3. 竞品差评率和退货率
+4. FBA 费用准确性（用 Amazon FBA 计算器验算）
+5. 产品专利/品牌注册风险
+6. 类目季节性波动`;
+}
+
+function markdownToHtml(md) {
+  return md
+    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^> (.+)$/gm, '<blockquote style="border-left:3px solid var(--border-md);padding:8px 16px;margin:12px 0;color:var(--text2);background:var(--surface2);border-radius:0 var(--radius) var(--radius) 0;">$1</blockquote>')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`)
+    .replace(/\n/g, '<br>')
+    .replace(/(<h[1-3]>.*?<\/h[1-3]>)<br>/g, '$1')
+    .replace(/(<ul>.*?<\/ul>)/gs, m => m.replace(/<br>/g, ''))
+    .replace(/(<blockquote.*?<\/blockquote>)<br>/g, '$1')
+    .replace(/(\|[^\n]+\|\n?)+/gs, (table) => renderMdTable(table));
+}
+
+function renderMdTable(raw) {
+  const lines = raw.split('\n').filter(l => l.trim().startsWith('|') && l.trim().endsWith('|'));
+  if (lines.length < 2) return raw;
+  const header = lines[0].split('|').slice(1, -1).map(c => `<th>${c.trim()}</th>`).join('');
+  const body = lines.slice(2).map(row => {
+    if (/^\|[-| :]+\|$/.test(row.trim())) return '';
+    return '<tr>' + row.split('|').slice(1, -1).map(c => `<td>${c.trim()}</td>`).join('') + '</tr>';
+  }).filter(Boolean).join('');
+  return `<table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function copyReport() {
+  const text = state.reportContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const tip = document.getElementById('copyTip');
+    tip.classList.add('show');
+    setTimeout(() => tip.classList.remove('show'), 2000);
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+    const tip = document.getElementById('copyTip');
+    tip.classList.add('show');
+    setTimeout(() => tip.classList.remove('show'), 2000);
+  });
+}
+
+// ==================== UTILS ====================
+function showLoading(text) {
+  document.getElementById('loadingText').textContent = text || '处理中...';
+  document.getElementById('loadingOverlay').style.display = 'flex';
+}
+
+function hideLoading() {
+  document.getElementById('loadingOverlay').style.display = 'none';
+}
+
+// ==================== INIT ====================
+renderDiagnosisForm();
+updateCalcPreview();
+updateProgress();
+
+(function() {
+  const $ = id => document.getElementById(id);
+
+  $('btn-start-diagnosis').onclick = function() { goPage('diagnosis'); };
+  $('btn-direct-evaluate').onclick = function() { state.mainModel = 'boutique_model'; state.sellerProfileSummary = '未完成卖家诊断，系统默认使用精品卖家模型。'; goPage('evaluate'); };
+  $('btn-logo').onclick = function() { goPage('home'); };
+
+  $('btn-diagnosis-back').onclick = function() { goPage('home'); };
+  $('btn-submit-diagnosis').onclick = function() { submitDiagnosis(); };
+
+  $('btn-modelresult-back').onclick = function() { goPage('diagnosis'); };
+  $('btn-to-evaluate').onclick = function() { goPage('evaluate'); };
+
+  $('btn-evaluate-back').onclick = function() { goPage('model-result'); };
+  $('btn-evaluate-prev').onclick = function() { goPage('model-result'); };
+  $('btn-submit-evaluate').onclick = function() { submitEvaluate(); };
+
+  $('btn-scoreresult-back').onclick = function() { goPage('evaluate'); };
+  $('btn-scoreresult-edit').onclick = function() { goPage('evaluate'); };
+  $('btn-gen-report').onclick = function() { generateReport(); };
+
+  $('btn-report-back').onclick = function() { goPage('score-result'); };
+  $('btn-report-new').onclick = function() { goPage('home'); };
+  $('btn-report-next').onclick = function() { goPage('home'); };
+  $('copyBtn').onclick = function() { copyReport(); };
+
+  ['target_price','product_cost','shipping_cost','fba_fee','referral_fee_rate','estimated_acos','estimated_monthly_sales','coupon_rate','return_loss_rate','other_fee_per_unit','target_net_margin'].forEach(id => {
+    const el = $(id);
+    if (el) el.oninput = function() { updateCalcPreview(); };
+  });
+
+  document.getElementById('diffSelect').onclick = function(e) {
+    const opt = e.target.closest('.diff-option');
+    if (!opt) return;
+    const val = parseInt(opt.dataset.diff);
+    document.querySelectorAll('.diff-option').forEach(el => el.classList.remove('selected'));
+    opt.classList.add('selected');
+    const radio = opt.querySelector('input[type=radio]');
+    if (radio) radio.checked = true;
+  };
+})();
+</script>
+</body>
+</html>
