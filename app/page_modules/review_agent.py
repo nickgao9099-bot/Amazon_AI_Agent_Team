@@ -129,7 +129,7 @@ def render_review_agent_page():
                 """, unsafe_allow_html=True)
             with col2:
                 st.markdown(f"""
-                <div style="text-align: center; padding: 20px; background: #fff3cd; border-radius: 10px;">
+                <div style="text-align: center; padding: 20px; background: rgba(245, 158, 11, 0.1); border-radius: 10px;">
                     <div style="font-size: 32px; font-weight: 700; color: #ffc107;">{sentiment.get('neutral', 0):.1f}%</div>
                     <div style="color: #856404;">中性评价</div>
                     <div style="font-size: 13px; color: #666;">{sentiment.get('neutral_count', 0)} 条</div>
@@ -137,7 +137,7 @@ def render_review_agent_page():
                 """, unsafe_allow_html=True)
             with col3:
                 st.markdown(f"""
-                <div style="text-align: center; padding: 20px; background: #f8d7da; border-radius: 10px;">
+                <div style="text-align: center; padding: 20px; background: rgba(239, 68, 68, 0.12); border-radius: 10px;">
                     <div style="font-size: 32px; font-weight: 700; color: #dc3545;">{sentiment.get('negative', 0):.1f}%</div>
                     <div style="color: #721c24;">负面评价</div>
                     <div style="font-size: 13px; color: #666;">{sentiment.get('negative_count', 0)} 条</div>
@@ -153,7 +153,7 @@ def render_review_agent_page():
                 color = level_color.get(alert.get('level', '低'), '#6c757d')
 
                 st.markdown(f"""
-                <div style="border-left: 4px solid {color}; padding: 12px 16px; margin: 8px 0; background: #fff5f5; border-radius: 0 8px 8px 0;">
+                <div style="border-left: 3px solid {color}; padding: 12px 16px; margin: 8px 0; background: rgba(239, 68, 68, 0.08); border-radius: 0 8px 8px 0;">
                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                         <span style="background: {color}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">{alert.get('level', '低')}优先级</span>
                         <span style="font-weight: 600; color: #333;">{alert.get('type', '')}</span>
@@ -214,7 +214,7 @@ def render_review_agent_page():
 
                 with st.container():
                     st.markdown(f"""
-                    <div style="border-left: 4px solid {color}; padding: 12px 16px; margin: 8px 0; background: #f8f9fa; border-radius: 0 8px 8px 0;">
+                    <div style="border-left: 3px solid {color}; padding: 12px 16px; margin: 8px 0; background: #ffffff; border-radius: 0 8px 8px 0;">
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                             <span style="background: {color}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">{suggestion.get('priority', '中')}</span>
                             <span style="font-weight: 600; color: #333;">{suggestion.get('category', '')}</span>

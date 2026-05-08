@@ -165,7 +165,7 @@ def render_competitor_agent_page():
 
                 with st.container():
                     st.markdown(f"""
-                    <div style="border-left: 4px solid {color}; padding: 12px 16px; margin: 8px 0; background: #f8f9fa; border-radius: 0 8px 8px 0;">
+                    <div style="border-left: 3px solid {color}; padding: 12px 16px; margin: 8px 0; background: #ffffff; border-radius: 0 8px 8px 0;">
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                             <span style="background: {color}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">{strategy.get('priority', 'P2')}</span>
                             <span style="font-weight: 600; color: #333;">{strategy.get('title', '')}</span>

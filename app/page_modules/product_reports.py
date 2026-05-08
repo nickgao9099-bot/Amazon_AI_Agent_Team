@@ -144,18 +144,18 @@ def render_product_reports_page():
 
             with st.container():
                 st.markdown(f"""
-                <div style="border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin: 8px 0; background: white;">
+                <div style="border: 0.5px solid rgba(0,0,0,0.08); border-radius: 10px; padding: 16px; margin: 8px 0; background: #ffffff;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-weight: 600; font-size: 16px; color: #111827;">{report.get('report_name', '未命名')}</span>
+                        <span style="font-weight: 600; font-size: 16px; color: #1d1d1f;">{report.get('report_name', '未命名')}</span>
                         <span style="background: {color}; color: white; padding: 3px 10px; border-radius: 20px; font-size: 12px;">{decision}</span>
                     </div>
-                    <div style="display: flex; gap: 24px; color: #6b7280; font-size: 13px;">
+                    <div style="display: flex; gap: 24px; color: #86868b; font-size: 13px;">
                         <span>产品: {report.get('product_name', 'N/A')}</span>
                         <span>总分: <b style="color: {color};">{score:.1f}</b></span>
                         <span>生成者: {report.get('generated_by', 'N/A')}</span>
                         <span>时间: {report.get('created_at', '')[:16] if report.get('created_at') else 'N/A'}</span>
                     </div>
-                    {f'<div style="margin-top: 8px; font-size: 12px; color: #9ca3af;">文件: {report.get("file_path", "")}</div>' if report.get('file_path') else ''}
+                    {f'<div style="margin-top: 8px; font-size: 12px; color: #8e8e93;">文件: {report.get("file_path", "")}</div>' if report.get('file_path') else ''}
                 </div>
                 """, unsafe_allow_html=True)
 

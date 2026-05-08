@@ -18,7 +18,7 @@ def render_product_selection_page():
     st.markdown("""
     <div style="margin-bottom: 24px;">
         <h1>选品决策官 Agent</h1>
-        <p style="color: #6b7280; font-size: 14px; margin-top: 4px;">
+        <p style="color: #86868b; font-size: 14px; margin-top: 4px;">
             从需求、竞争、利润、差异化和风险多个维度判断新品是否值得进入
         </p>
     </div>
@@ -531,19 +531,19 @@ def render_scoring():
     col1, col2, col3 = st.columns(3)
     with col1:
         st.markdown(f"""
-        <div style="text-align: center; padding: 20px; background: white; border-radius: 10px; border: 1px solid #e5e7eb;">
-            <div style="font-size: 12px; color: #9ca3af; margin-bottom: 8px;">总评分</div>
+        <div style="text-align: center; padding: 20px; background: #ffffff; border-radius: 10px; border: 0.5px solid rgba(0,0,0,0.08);">
+            <div style="font-size: 12px; color: #8e8e93; margin-bottom: 8px;">总评分</div>
             <div style="font-size: 48px; font-weight: 600; color: {decision_color}; line-height: 1;">{total_score:.1f}</div>
-            <div style="font-size: 14px; color: #6b7280; margin-top: 4px;">/ 100</div>
+            <div style="font-size: 14px; color: #86868b; margin-top: 4px;">/ 100</div>
         </div>
         """, unsafe_allow_html=True)
     
     with col2:
         st.markdown(f"""
-        <div style="text-align: center; padding: 20px; background: white; border-radius: 10px; border: 1px solid #e5e7eb;">
-            <div style="font-size: 12px; color: #9ca3af; margin-bottom: 8px;">最终结论</div>
+        <div style="text-align: center; padding: 20px; background: #ffffff; border-radius: 10px; border: 0.5px solid rgba(0,0,0,0.08);">
+            <div style="font-size: 12px; color: #8e8e93; margin-bottom: 8px;">最终结论</div>
             <div style="font-size: 32px; font-weight: 600; color: {decision_color}; line-height: 1;">{decision}</div>
-            <div style="font-size: 12px; color: #6b7280; margin-top: 8px;">
+            <div style="font-size: 12px; color: #86868b; margin-top: 8px;">
                 {'可以进入' if decision == 'Go' else '小批量测试' if decision == 'Test' else '暂缓观察' if decision == 'Hold' else '不建议进入'}
             </div>
         </div>
@@ -552,10 +552,10 @@ def render_scoring():
     with col3:
         risk_color = '#dc2626' if risk_level == '高风险' else '#d97706' if risk_level == '中风险' else '#059669'
         st.markdown(f"""
-        <div style="text-align: center; padding: 20px; background: white; border-radius: 10px; border: 1px solid #e5e7eb;">
-            <div style="font-size: 12px; color: #9ca3af; margin-bottom: 8px;">风险等级</div>
+        <div style="text-align: center; padding: 20px; background: #ffffff; border-radius: 10px; border: 0.5px solid rgba(0,0,0,0.08);">
+            <div style="font-size: 12px; color: #8e8e93; margin-bottom: 8px;">风险等级</div>
             <div style="font-size: 24px; font-weight: 600; color: {risk_color}; line-height: 1;">{risk_level}</div>
-            <div style="font-size: 12px; color: #6b7280; margin-top: 8px;">综合评估</div>
+            <div style="font-size: 12px; color: #86868b; margin-top: 8px;">综合评估</div>
         </div>
         """, unsafe_allow_html=True)
     
@@ -593,10 +593,10 @@ def render_scoring():
             st.markdown(f"""
             <div style="margin-bottom: 16px;">
                 <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                    <span style="font-size: 13px; font-weight: 500; color: #374151;">{name}</span>
-                    <span style="font-size: 13px; color: #6b7280;">{score:.1f}/10 · {weight}</span>
+                    <span style="font-size: 13px; font-weight: 500; color: #86868b;">{name}</span>
+                    <span style="font-size: 13px; color: #86868b;">{score:.1f}/10 · {weight}</span>
                 </div>
-                <div style="width: 100%; height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden;">
+                <div style="width: 100%; height: 6px; background: rgba(0, 0, 0, 0.06); border-radius: 3px; overflow: hidden;">
                     <div style="width: {score * 10}%; height: 100%; background: {bar_color}; border-radius: 3px; transition: width 0.3s ease;"></div>
                 </div>
             </div>
@@ -622,15 +622,15 @@ def render_decision_report():
     product_name = data.get('product_name', '未命名产品')
     
     st.markdown(f"""
-    <div style="background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 24px; margin-bottom: 20px;">
+    <div style="background: #ffffff; border: 0.5px solid rgba(0,0,0,0.08); border-radius: 10px; padding: 24px; margin-bottom: 20px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
             <div>
-                <div style="font-size: 18px; font-weight: 600; color: #111827;">{product_name}</div>
-                <div style="font-size: 13px; color: #6b7280; margin-top: 4px;">生成时间: {datetime.now().strftime('%Y-%m-%d %H:%M')}</div>
+                <div style="font-size: 18px; font-weight: 600; color: #1d1d1f;">{product_name}</div>
+                <div style="font-size: 13px; color: #86868b; margin-top: 4px;">生成时间: {datetime.now().strftime('%Y-%m-%d %H:%M')}</div>
             </div>
             <div style="text-align: right;">
                 <div style="font-size: 32px; font-weight: 600; color: #2563eb; line-height: 1;">{result['total_score']:.1f}</div>
-                <div style="font-size: 12px; color: #9ca3af;">总分 / 100</div>
+                <div style="font-size: 12px; color: #8e8e93;">总分 / 100</div>
             </div>
         </div>
         
@@ -649,7 +649,7 @@ def render_decision_report():
             </span>
         </div>
         
-        <div style="font-size: 14px; color: #374151; line-height: 1.6;">
+        <div style="font-size: 14px; color: #86868b; line-height: 1.6;">
             {result.get('decision_reason', '暂无决策说明')}
         </div>
     </div>

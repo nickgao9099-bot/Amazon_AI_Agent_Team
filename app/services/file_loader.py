@@ -71,7 +71,7 @@ class FileLoaderService:
                     return False, "无法读取 CSV 文件，请检查编码格式", None
             else:
                 # Excel 文件
-                df = pd.read_excel(uploaded_file, on_bad_lines='skip')
+                df = pd.read_excel(uploaded_file)
             
             # 基本验证
             if df.empty:
@@ -128,7 +128,7 @@ class FileLoaderService:
                 else:
                     return False, "无法读取 CSV 文件", None
             elif ext in ['.xlsx', '.xls']:
-                df = pd.read_excel(file_path, on_bad_lines='skip')
+                df = pd.read_excel(file_path)
             else:
                 return False, f"不支持的文件格式: {ext}", None
             

@@ -110,7 +110,7 @@ def render_listing_agent_page():
         score_color = '#28a745' if total_score >= 80 else '#fd7e14' if total_score >= 60 else '#dc3545'
 
         st.markdown(f"""
-        <div style="text-align: center; padding: 20px; background: #f8f9fa; border-radius: 12px; margin-bottom: 20px;">
+        <div style="text-align: center; padding: 20px; background: #ffffff; border-radius: 12px; margin-bottom: 20px;">
             <div style="font-size: 14px; color: #6c757d; margin-bottom: 8px;">Listing 综合评分</div>
             <div style="font-size: 48px; font-weight: 700; color: {score_color};">{total_score:.0f}</div>
             <div style="font-size: 16px; color: {score_color}; font-weight: 600;">{score_level}</div>
@@ -208,7 +208,7 @@ def render_listing_agent_page():
 
                 with st.container():
                     st.markdown(f"""
-                    <div style="border-left: 4px solid {p_color}; padding: 12px 16px; margin: 8px 0; background: #f8f9fa; border-radius: 0 8px 8px 0;">
+                    <div style="border-left: 3px solid {p_color}; padding: 12px 16px; margin: 8px 0; background: #ffffff; border-radius: 0 8px 8px 0;">
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                             <span style="background: {p_color}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">{suggestion.get('priority', '中')}</span>
                             <span style="font-weight: 600; color: #333;">{suggestion.get('category', '')}</span>

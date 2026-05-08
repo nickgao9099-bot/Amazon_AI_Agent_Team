@@ -19,7 +19,7 @@ def render_dashboard():
     st.markdown("""
     <div style="margin-bottom: 24px;">
         <h1>Amazon AI 运营作战室</h1>
-        <p style="color: #6b7280; font-size: 14px; margin-top: 4px;">
+        <p style="color: #86868b; font-size: 14px; margin-top: 4px;">
             让 AI 员工持续巡检广告、利润、竞品、Listing 与新品机会，输出可执行建议
         </p>
     </div>
@@ -33,9 +33,9 @@ def render_dashboard():
     with col2:
         st.markdown("""
         <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px;">
-            <span style="font-size: 12px; color: #9ca3af;">上次巡检：2026-05-08 09:15</span>
-            <span style="font-size: 12px; color: #d1d5db;">|</span>
-            <span style="font-size: 12px; color: #9ca3af;">3 个 Agent 已完成</span>
+            <span style="font-size: 12px; color: #8e8e93;">上次巡检：2026-05-08 09:15</span>
+            <span style="font-size: 12px; color: #aeaeb2;">|</span>
+            <span style="font-size: 12px; color: #8e8e93;">3 个 Agent 已完成</span>
         </div>
         """, unsafe_allow_html=True)
     
@@ -84,27 +84,27 @@ def render_boss_briefing(db):
         <div class="briefing-item">
             <span class="briefing-icon">🔴</span>
             <span class="briefing-text">广告分析师发现 12 个异常搜索词，建议立即审查</span>
-            <span class="briefing-tag" style="background: #fef2f2; color: #dc2626;">高优先级</span>
+            <span class="briefing-tag" style="background: rgba(255,59,48,0.12); color: #ff3b30;">高优先级</span>
         </div>
         <div class="briefing-item">
             <span class="briefing-icon">🟡</span>
             <span class="briefing-text">利润风控员发现 2 个 SKU 毛利风险，ACoS 超出安全线</span>
-            <span class="briefing-tag" style="background: #fffbeb; color: #d97706;">中优先级</span>
+            <span class="briefing-tag" style="background: rgba(255,159,10,0.12); color: #ff9f0a;">中优先级</span>
         </div>
         <div class="briefing-item">
             <span class="briefing-icon">🟢</span>
             <span class="briefing-text">选品决策官发现 1 个 Test 级别产品机会：Ice Ball Mold</span>
-            <span class="briefing-tag" style="background: #ecfdf5; color: #059669;">新机会</span>
+            <span class="briefing-tag" style="background: rgba(52,199,89,0.12); color: #34c759;">新机会</span>
         </div>
         <div class="briefing-item">
             <span class="briefing-icon">🔵</span>
             <span class="briefing-text">运营总参谋生成 5 条老板动作建议，待确认</span>
-            <span class="briefing-tag" style="background: #eff6ff; color: #2563eb;">待审批</span>
+            <span class="briefing-tag" style="background: rgba(0,113,227,0.12); color: #0071e3;">待审批</span>
         </div>
         <div class="briefing-item">
             <span class="briefing-icon">⚪</span>
             <span class="briefing-text">今日无新增评论风险，评论洞察员状态正常</span>
-            <span class="briefing-tag" style="background: #f3f4f6; color: #6b7280;">正常</span>
+            <span class="briefing-tag" style="background: rgba(100,116,139,0.1); color: #86868b;">正常</span>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -369,7 +369,7 @@ def render_task_logs(db):
         <div class="timeline-item {active_class}">
             <div class="timeline-time">{timestamp} · {agent}</div>
             <div class="timeline-text">{task}</div>
-            <div style="font-size: 12px; color: #9ca3af; margin-top: 2px;">{desc}</div>
+            <div style="font-size: 12px; color: #8e8e93; margin-top: 2px;">{desc}</div>
         </div>
         """, unsafe_allow_html=True)
     

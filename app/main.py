@@ -19,25 +19,28 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# 自定义 CSS 样式 - 专业 SaaS 风格
+# 自定义 CSS — Apple 浅色风格
 st.markdown("""
 <style>
-    /* 隐藏 Streamlit 默认元素 */
+    * { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', sans-serif; }
+    
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header {visibility: hidden;}
     
-    /* 侧边栏样式 */
+    .stApp { background: #f5f5f7; }
+    
+    /* ===== 侧边栏 — 磨砂玻璃 ===== */
     [data-testid="stSidebar"] {
-        background-color: #f8f9fa;
+        background: rgba(245, 245, 247, 0.8);
+        border-right: 0.5px solid rgba(0,0,0,0.08);
         min-width: 220px !important;
         max-width: 220px !important;
+        backdrop-filter: saturate(180%) blur(20px);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
     }
-    [data-testid="stSidebar"] > div:first-child {
-        padding-top: 0;
-    }
+    [data-testid="stSidebar"] > div:first-child { padding-top: 0; }
     
-    /* 主内容区 */
     .main .block-container {
         padding-top: 2rem;
         padding-left: 2rem;
@@ -45,391 +48,202 @@ st.markdown("""
         max-width: 1400px;
     }
     
-    /* 标题样式 */
-    h1 {
-        font-size: 24px;
-        font-weight: 600;
-        color: #111827;
-        letter-spacing: -0.5px;
-        margin-bottom: 4px;
-    }
-    h2 {
-        font-size: 18px;
-        font-weight: 600;
-        color: #111827;
-        letter-spacing: -0.3px;
-        margin-bottom: 16px;
-    }
-    h3 {
-        font-size: 15px;
-        font-weight: 600;
-        color: #374151;
-        margin-bottom: 12px;
-    }
+    /* ===== 文字 ===== */
+    .stMarkdown, .stMarkdown p, .stMarkdown li { color: #86868b !important; }
     
-    /* 卡片样式 */
+    h1 { font-size: 28px !important; font-weight: 600 !important; color: #1d1d1f !important; letter-spacing: -0.02em; margin-bottom: 6px; }
+    h2 { font-size: 20px !important; font-weight: 600 !important; color: #1d1d1f !important; letter-spacing: -0.01em; margin-bottom: 16px; }
+    h3 { font-size: 16px !important; font-weight: 600 !important; color: #1d1d1f !important; margin-bottom: 12px; }
+    
+    hr { border-color: rgba(0,0,0,0.06) !important; margin: 12px 0 !important; }
+    
+    /* ===== 卡片 ===== */
     .saas-card {
-        background: white;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
+        background: #ffffff;
+        border: none;
+        border-radius: 18px;
+        padding: 24px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        transition: box-shadow 0.2s ease;
+    }
+    .saas-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+    
+    .metric-card {
+        background: #ffffff;
+        border: none;
+        border-radius: 18px;
+        padding: 24px;
+        text-align: left;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        transition: box-shadow 0.2s ease;
+    }
+    .metric-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+    .metric-card .metric-icon { font-size: 20px; margin-bottom: 10px; }
+    .metric-card .metric-value { font-size: 34px; font-weight: 600; color: #1d1d1f; line-height: 1; letter-spacing: -0.02em; }
+    .metric-card .metric-label { font-size: 13px; color: #86868b; margin-top: 8px; font-weight: 400; }
+    .metric-card .metric-desc { font-size: 12px; color: #aeaeb2; margin-top: 4px; }
+    
+    /* ===== 状态标签 ===== */
+    .status-badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; gap: 4px; }
+    .status-running { background: rgba(0, 113, 227, 0.12); color: #0071e3; }
+    .status-completed { background: rgba(52, 199, 89, 0.12); color: #34c759; }
+    .status-confirm { background: rgba(255, 159, 10, 0.12); color: #ff9f0a; }
+    .status-error { background: rgba(255, 59, 48, 0.12); color: #ff3b30; }
+    .status-waiting { background: rgba(142, 142, 147, 0.12); color: #8e8e93; }
+    .status-idle { background: rgba(142, 142, 147, 0.08); color: #aeaeb2; }
+    .status-dev { background: rgba(175, 82, 222, 0.12); color: #af52de; }
+    
+    /* ===== Agent 卡片 ===== */
+    .agent-card {
+        background: #ffffff;
+        border: none;
+        border-radius: 18px;
         padding: 20px;
         box-shadow: 0 1px 3px rgba(0,0,0,0.04);
         transition: box-shadow 0.2s ease;
     }
-    .saas-card:hover {
-        box-shadow: 0 4px 6px rgba(0,0,0,0.06);
-    }
-    
-    /* 指标卡片 */
-    .metric-card {
-        background: white;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
-        padding: 20px;
-        text-align: left;
-    }
-    .metric-card .metric-icon {
-        font-size: 20px;
-        margin-bottom: 8px;
-    }
-    .metric-card .metric-value {
-        font-size: 32px;
-        font-weight: 600;
-        color: #111827;
-        line-height: 1;
-        letter-spacing: -1px;
-    }
-    .metric-card .metric-label {
-        font-size: 13px;
-        color: #6b7280;
-        margin-top: 6px;
-        font-weight: 500;
-    }
-    .metric-card .metric-desc {
-        font-size: 12px;
-        color: #9ca3af;
-        margin-top: 4px;
-    }
-    
-    /* 状态标签 */
-    .status-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 3px 10px;
-        border-radius: 20px;
-        font-size: 12px;
-        font-weight: 500;
-        gap: 4px;
-    }
-    .status-running { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
-    .status-completed { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
-    .status-confirm { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
-    .status-error { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-    .status-waiting { background: #f3f4f6; color: #6b7280; border: 1px solid #e5e7eb; }
-    .status-idle { background: #f9fafb; color: #9ca3af; border: 1px solid #e5e7eb; }
-    .status-dev { background: #f5f3ff; color: #7c3aed; border: 1px solid #ddd6fe; }
-    
-    /* Agent 卡片 */
-    .agent-card {
-        background: white;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
-        padding: 18px;
-        transition: all 0.2s ease;
-    }
-    .agent-card:hover {
-        border-color: #bfdbfe;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.06);
-    }
-    .agent-card .agent-header {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 12px;
-    }
+    .agent-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+    .agent-card .agent-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
     .agent-card .agent-icon {
-        width: 36px;
-        height: 36px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-        background: #f3f4f6;
+        width: 36px; height: 36px; border-radius: 10px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 16px; background: #f5f5f7;
     }
-    .agent-card .agent-name {
-        font-size: 14px;
-        font-weight: 600;
-        color: #111827;
-    }
-    .agent-card .agent-role {
-        font-size: 12px;
-        color: #6b7280;
-    }
-    .agent-card .agent-task {
-        font-size: 13px;
-        color: #374151;
-        margin: 8px 0;
-        line-height: 1.5;
-    }
-    .agent-card .agent-findings {
-        font-size: 12px;
-        color: #6b7280;
-        margin-top: 8px;
-        padding-top: 8px;
-        border-top: 1px solid #f3f4f6;
-    }
+    .agent-card .agent-name { font-size: 15px; font-weight: 600; color: #1d1d1f; }
+    .agent-card .agent-role { font-size: 12px; color: #8e8e93; }
+    .agent-card .agent-task { font-size: 13px; color: #86868b; margin: 8px 0; line-height: 1.5; }
+    .agent-card .agent-findings { font-size: 12px; color: #8e8e93; margin-top: 8px; padding-top: 8px; border-top: 0.5px solid rgba(0,0,0,0.04); }
     
-    /* 进度条 */
-    .progress-bar {
-        width: 100%;
-        height: 4px;
-        background: #e5e7eb;
-        border-radius: 2px;
-        overflow: hidden;
-        margin-top: 8px;
-    }
-    .progress-bar .progress-fill {
-        height: 100%;
-        background: linear-gradient(90deg, #2563eb, #3b82f6);
-        border-radius: 2px;
-        transition: width 0.3s ease;
-    }
+    /* ===== 进度条 ===== */
+    .progress-bar { width: 100%; height: 5px; background: #e5e5ea; border-radius: 3px; overflow: hidden; margin-top: 10px; }
+    .progress-bar .progress-fill { height: 100%; background: #0071e3; border-radius: 3px; transition: width 0.4s ease; }
     
-    /* 表格样式 */
-    .saas-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 13px;
-    }
+    /* ===== 表格 ===== */
+    .saas-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
     .saas-table th {
-        background: #f9fafb;
-        padding: 10px 12px;
-        text-align: left;
-        font-weight: 600;
-        color: #374151;
-        border-bottom: 1px solid #e5e7eb;
-        font-size: 12px;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
+        background: #ffffff; padding: 12px 14px; text-align: left;
+        font-weight: 600; color: #1d1d1f;
+        border-bottom: 0.5px solid rgba(0,0,0,0.08);
+        font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;
     }
-    .saas-table td {
-        padding: 12px;
-        border-bottom: 1px solid #f3f4f6;
-        color: #374151;
+    .saas-table td { padding: 14px; border-bottom: 0.5px solid rgba(0,0,0,0.04); color: #86868b; }
+    .saas-table tr:hover td { background: rgba(0,0,0,0.01); }
+    
+    /* ===== 时间线 ===== */
+    .timeline { position: relative; padding-left: 24px; }
+    .timeline::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: 1px; background: rgba(0,0,0,0.1); }
+    .timeline-item { position: relative; padding-bottom: 16px; }
+    .timeline-item::before { content: ''; position: absolute; left: -22px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #c7c7cc; border: 2px solid #f5f5f7; }
+    .timeline-item.active::before { background: #0071e3; }
+    .timeline-time { font-size: 12px; color: #aeaeb2; font-weight: 500; }
+    .timeline-text { font-size: 13px; color: #86868b; margin-top: 2px; }
+    
+    /* ===== 按钮 ===== */
+    .btn-primary { background: #0071e3; color: #ffffff; border: none; padding: 10px 24px; border-radius: 980px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 0.15s ease; }
+    .btn-primary:hover { background: #0077ed; }
+    
+    .stButton > button {
+        background: rgba(0,0,0,0.04) !important; border: none !important;
+        border-radius: 980px !important; color: #1d1d1f !important;
+        font-weight: 500 !important; transition: background 0.15s ease !important;
     }
-    .saas-table tr:hover td {
-        background: #f9fafb;
+    .stButton > button:hover { background: rgba(0,0,0,0.08) !important; }
+    .stButton > button[kind="primary"] {
+        background: #0071e3 !important; border: none !important;
+        color: #ffffff !important; font-weight: 500 !important;
+    }
+    .stButton > button[kind="primary"]:hover { background: #0077ed !important; }
+    
+    /* ===== 输入框 ===== */
+    .stTextInput > div > div > input,
+    .stNumberInput > div > div > input,
+    .stTextArea > div > div > textarea {
+        background: #ffffff !important; border: 0.5px solid rgba(0,0,0,0.12) !important;
+        border-radius: 12px !important; color: #1d1d1f !important; caret-color: #0071e3 !important;
+    }
+    .stTextInput > div > div > input:focus,
+    .stNumberInput > div > div > input:focus {
+        border-color: #0071e3 !important; box-shadow: 0 0 0 3px rgba(0,113,227,0.15) !important;
+    }
+    .stSelectbox > div > div {
+        background: #ffffff !important; border: 0.5px solid rgba(0,0,0,0.12) !important;
+        border-radius: 12px !important; color: #1d1d1f !important;
+    }
+    .stFileUploader > div {
+        border: 1px dashed rgba(0,0,0,0.12) !important; border-radius: 16px !important; background: #ffffff !important;
     }
     
-    /* 时间线 */
-    .timeline {
-        position: relative;
-        padding-left: 24px;
-    }
-    .timeline::before {
-        content: '';
-        position: absolute;
-        left: 6px;
-        top: 0;
-        bottom: 0;
-        width: 2px;
-        background: #e5e7eb;
-    }
-    .timeline-item {
-        position: relative;
-        padding-bottom: 16px;
-    }
-    .timeline-item::before {
-        content: '';
-        position: absolute;
-        left: -22px;
-        top: 4px;
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: #d1d5db;
-        border: 2px solid white;
-    }
-    .timeline-item.active::before {
-        background: #2563eb;
-    }
-    .timeline-time {
-        font-size: 12px;
-        color: #9ca3af;
-        font-weight: 500;
-    }
-    .timeline-text {
-        font-size: 13px;
-        color: #374151;
-        margin-top: 2px;
-    }
+    /* ===== Tabs ===== */
+    .stTabs [data-baseweb="tab"] { color: #8e8e93 !important; }
+    .stTabs [aria-selected="true"] { color: #1d1d1f !important; border-bottom-color: #0071e3 !important; }
     
-    /* 按钮样式 */
-    .btn-primary {
-        background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
-        color: white;
-        border: none;
-        padding: 10px 24px;
-        border-radius: 8px;
-        font-size: 14px;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.15s ease;
-        box-shadow: 0 2px 8px rgba(37,99,235,0.25);
-    }
-    .btn-primary:hover {
-        box-shadow: 0 4px 12px rgba(37,99,235,0.35);
-        transform: translateY(-1px);
-    }
+    /* ===== 空状态 ===== */
+    .empty-state { text-align: center; padding: 60px 24px; }
+    .empty-state .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.3; }
+    .empty-state .empty-title { font-size: 16px; font-weight: 500; color: #86868b; margin-bottom: 4px; }
+    .empty-state .empty-desc { font-size: 13px; color: #aeaeb2; }
     
-    /* 空状态 */
-    .empty-state {
-        text-align: center;
-        padding: 48px 24px;
-        color: #9ca3af;
-    }
-    .empty-state .empty-icon {
-        font-size: 40px;
-        margin-bottom: 12px;
-        opacity: 0.5;
-    }
-    .empty-state .empty-title {
-        font-size: 15px;
-        font-weight: 500;
-        color: #6b7280;
-        margin-bottom: 4px;
-    }
-    .empty-state .empty-desc {
-        font-size: 13px;
-        color: #9ca3af;
-    }
-    
-    /* 简报卡片 */
+    /* ===== 简报卡片 ===== */
     .briefing-card {
-        background: white;
-        border: 1px solid #e5e7eb;
-        border-radius: 12px;
-        padding: 24px;
-        margin-bottom: 20px;
+        background: #ffffff; border: none; border-radius: 18px; padding: 28px;
+        margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     }
-    .briefing-card .briefing-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 16px;
-    }
-    .briefing-card .briefing-title {
-        font-size: 16px;
-        font-weight: 600;
-        color: #111827;
-    }
-    .briefing-card .briefing-date {
-        font-size: 12px;
-        color: #9ca3af;
-    }
-    .briefing-item {
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        padding: 10px 0;
-        border-bottom: 1px solid #f3f4f6;
-    }
-    .briefing-item:last-child {
-        border-bottom: none;
-    }
-    .briefing-item .briefing-icon {
-        font-size: 16px;
-        flex-shrink: 0;
-        margin-top: 1px;
-    }
-    .briefing-item .briefing-text {
-        font-size: 14px;
-        color: #374151;
-        line-height: 1.5;
-    }
-    .briefing-item .briefing-tag {
-        font-size: 11px;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-weight: 500;
-        margin-left: auto;
-        flex-shrink: 0;
-    }
+    .briefing-card .briefing-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .briefing-card .briefing-title { font-size: 17px; font-weight: 600; color: #1d1d1f; }
+    .briefing-card .briefing-date { font-size: 12px; color: #aeaeb2; }
+    .briefing-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; border-bottom: 0.5px solid rgba(0,0,0,0.04); }
+    .briefing-item:last-child { border-bottom: none; }
+    .briefing-item .briefing-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+    .briefing-item .briefing-text { font-size: 14px; color: #86868b; line-height: 1.5; }
+    .briefing-item .briefing-tag { font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 500; margin-left: auto; flex-shrink: 0; }
     
-    /* 导航分组 */
-    .nav-group {
-        margin-bottom: 4px;
-    }
-    .nav-group-label {
-        font-size: 11px;
-        font-weight: 600;
-        color: #9ca3af;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        padding: 12px 16px 6px;
-    }
+    /* ===== 导航 ===== */
+    .nav-group { margin-bottom: 4px; }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: #8e8e93; text-transform: none; letter-spacing: 0; padding: 14px 16px 6px; }
     .nav-item {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 8px 16px;
-        margin: 2px 8px;
-        border-radius: 6px;
-        font-size: 13px;
-        color: #4b5563;
-        cursor: pointer;
-        transition: all 0.15s ease;
-        border: none;
-        background: none;
-        width: calc(100% - 16px);
-        text-align: left;
-        font-family: inherit;
+        display: flex; align-items: center; gap: 10px; padding: 8px 14px; margin: 1px 8px;
+        border-radius: 8px; font-size: 13px; color: #86868b; cursor: pointer;
+        transition: all 0.12s ease; border: none; background: none;
+        width: calc(100% - 16px); text-align: left; font-family: inherit;
     }
-    .nav-item:hover {
-        background: #f3f4f6;
-        color: #111827;
+    .nav-item:hover { background: rgba(0,0,0,0.04); color: #1d1d1f; }
+    .nav-item.active { background: rgba(0,113,227,0.1); color: #0071e3; font-weight: 500; }
+    .nav-item .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+    .nav-item .nav-status { margin-left: auto; font-size: 10px; padding: 1px 6px; border-radius: 10px; background: rgba(0,113,227,0.1); color: #0071e3; }
+    
+    /* ===== 侧边栏底部 ===== */
+    .sidebar-footer {
+        position: fixed; bottom: 0; width: 220px; padding: 14px 16px;
+        background: rgba(245,245,247,0.85); border-top: 0.5px solid rgba(0,0,0,0.06);
+        font-size: 11px; color: #8e8e93; backdrop-filter: blur(20px);
     }
-    .nav-item.active {
-        background: #eff6ff;
-        color: #2563eb;
-        font-weight: 500;
-    }
-    .nav-item .nav-icon {
-        font-size: 16px;
-        width: 20px;
-        text-align: center;
-    }
-    .nav-item .nav-status {
-        margin-left: auto;
-        font-size: 10px;
-        padding: 1px 6px;
-        border-radius: 10px;
-        background: #f3f4f6;
-        color: #9ca3af;
+    .sidebar-footer .system-name { font-weight: 500; color: #86868b; margin-bottom: 2px; }
+    .sidebar-footer .system-version { font-size: 10px; color: #c7c7cc; }
+    
+    /* ===== Alert ===== */
+    .stAlert {
+        background: #ffffff !important; border: 0.5px solid rgba(0,0,0,0.08) !important;
+        border-radius: 14px !important; color: #1d1d1f !important;
     }
     
-    /* 侧边栏底部 */
-    .sidebar-footer {
-        position: fixed;
-        bottom: 0;
-        width: 220px;
-        padding: 12px 16px;
-        background: #f8f9fa;
-        border-top: 1px solid #e5e7eb;
-        font-size: 11px;
-        color: #9ca3af;
-    }
-    .sidebar-footer .system-name {
-        font-weight: 600;
-        color: #6b7280;
-        margin-bottom: 2px;
-    }
-    .sidebar-footer .system-version {
-        font-size: 10px;
-    }
+    .streamlit-expanderHeader { background: #ffffff !important; border-radius: 12px !important; color: #1d1d1f !important; border: none !important; }
+    
+    [data-testid="stMetricValue"] { color: #1d1d1f !important; font-weight: 600 !important; }
+    [data-testid="stMetricLabel"] { color: #8e8e93 !important; }
+    [data-testid="stMetricDelta"] { color: #34c759 !important; }
+    
+    .stDataFrame { border: none !important; border-radius: 14px !important; overflow: hidden !important; }
+    
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.25); }
 </style>
 """, unsafe_allow_html=True)
+
+
+
+
 
 
 def main():
@@ -437,20 +251,16 @@ def main():
     
     # ==================== 侧边栏导航 ====================
     with st.sidebar:
-        # Logo
+        # Logo - 正派电商
+        st.markdown("<div style='text-align: center; padding: 20px 0 10px;'>", unsafe_allow_html=True)
+        st.image(os.path.join(project_root, "app", "assets", "logo.png"), width=130)
         st.markdown("""
-        <div style="padding: 16px 16px 8px;">
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 32px; height: 32px; background: linear-gradient(135deg, #2563eb, #3b82f6); 
-                            border-radius: 8px; display: flex; align-items: center; justify-content: center;
-                            color: white; font-size: 15px; font-weight: 600;">✦</div>
-                <div>
-                    <div style="font-size: 15px; font-weight: 600; color: #111827;">AI 运营作战室</div>
-                    <div style="font-size: 11px; color: #9ca3af;">Amazon 运营工作台</div>
-                </div>
+            <div style="margin-top: 10px;">
+                <div style="font-size: 16px; font-weight: 600; color: #e2e8f0; letter-spacing: 1px;">AI 运营作战室</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Amazon 运营工作台</div>
             </div>
-        </div>
-        """, unsafe_allow_html=True)
+            """, unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
         
         st.markdown("---")
         
@@ -517,48 +327,48 @@ def main():
     current_page = st.session_state.current_page
     
     if current_page == "dashboard":
-        from app.pages.dashboard import render_dashboard
+        from app.page_modules.dashboard import render_dashboard
         render_dashboard()
     elif current_page == "agent_status":
         render_agent_status_page()
     elif current_page == "ads_agent":
-        from app.pages.ads_agent import render_ads_agent_page
+        from app.page_modules.ads_agent import render_ads_agent_page
         render_ads_agent_page()
     elif current_page == "profit_agent":
-        from app.pages.profit_agent import render_profit_agent_page
+        from app.page_modules.profit_agent import render_profit_agent_page
         render_profit_agent_page()
     elif current_page == "competitor_agent":
-        from app.pages.competitor_agent import render_competitor_agent_page
+        from app.page_modules.competitor_agent import render_competitor_agent_page
         render_competitor_agent_page()
     elif current_page == "listing_agent":
-        from app.pages.listing_agent import render_listing_agent_page
+        from app.page_modules.listing_agent import render_listing_agent_page
         render_listing_agent_page()
     elif current_page == "review_agent":
-        from app.pages.review_agent import render_review_agent_page
+        from app.page_modules.review_agent import render_review_agent_page
         render_review_agent_page()
     elif current_page == "product_selection":
-        from app.pages.product_selection_agent import render_product_selection_page
+        from app.page_modules.product_selection_agent import render_product_selection_page
         render_product_selection_page()
     elif current_page == "director_agent":
-        from app.pages.director_agent import render_director_agent_page
+        from app.page_modules.director_agent import render_director_agent_page
         render_director_agent_page()
     elif current_page == "approval_center":
-        from app.pages.approval_center import render_approval_center_page
+        from app.page_modules.approval_center import render_approval_center_page
         render_approval_center_page()
     elif current_page == "settings":
-        from app.pages.settings import render_settings_page
+        from app.page_modules.settings import render_settings_page
         render_settings_page()
     elif current_page == "market_opportunities":
-        from app.pages.market_opportunities import render_market_opportunities_page
+        from app.page_modules.market_opportunities import render_market_opportunities_page
         render_market_opportunities_page()
     elif current_page == "product_reports":
-        from app.pages.product_reports import render_product_reports_page
+        from app.page_modules.product_reports import render_product_reports_page
         render_product_reports_page()
     elif current_page == "report_center":
-        from app.pages.report_center import render_report_center_page
+        from app.page_modules.report_center import render_report_center_page
         render_report_center_page()
     else:
-        from app.pages.dashboard import render_dashboard
+        from app.page_modules.dashboard import render_dashboard
         render_dashboard()
 
 
@@ -578,8 +388,8 @@ def render_dev_page(page_key):
     <div style="text-align: center; padding: 80px 24px;">
         <div style="font-size: 48px; margin-bottom: 16px;">🚧</div>
         <h1 style="font-size: 24px; margin-bottom: 8px;">{name}</h1>
-        <p style="color: #9ca3af; font-size: 15px;">该模块正在开发中，即将上线</p>
-        <p style="color: #d1d5db; font-size: 13px; margin-top: 8px;">预计发布时间：2026年Q2</p>
+        <p style="color: #64748b; font-size: 15px;">该模块正在开发中，即将上线</p>
+        <p style="color: #475569; font-size: 13px; margin-top: 8px;">预计发布时间：2026年Q2</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -590,7 +400,7 @@ def render_agent_status_page():
     db = get_database()
     
     st.markdown("<h1>AI 员工状态</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='color: #6b7280; font-size: 14px; margin-bottom: 24px;'>查看所有 AI 员工的实时工作状态和任务进度</p>", unsafe_allow_html=True)
+    st.markdown("<p style='color: #94a3b8; font-size: 14px; margin-bottom: 24px;'>查看所有 AI 员工的实时工作状态和任务进度</p>", unsafe_allow_html=True)
     
     agents = db.get_all_agent_status()
     

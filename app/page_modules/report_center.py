@@ -142,7 +142,7 @@ def render_report_center_page():
         for (rtype, count), col in zip(sorted(type_counts.items(), key=lambda x: x[1], reverse=True), dist_cols):
             with col:
                 st.markdown(f"""
-                <div style="text-align: center; padding: 12px; background: #f8f9fa; border-radius: 8px;">
+                <div style="text-align: center; padding: 12px; background: #ffffff; border-radius: 8px;">
                     <div style="font-size: 20px; font-weight: 700; color: #2563eb;">{count}</div>
                     <div style="font-size: 12px; color: #666;">{rtype}</div>
                 </div>
@@ -184,23 +184,23 @@ def render_report_center_page():
 
             with st.container():
                 st.markdown(f"""
-                <div style="border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin: 8px 0; background: white;">
+                <div style="border: 0.5px solid rgba(0,0,0,0.08); border-radius: 10px; padding: 16px; margin: 8px 0; background: #ffffff;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                         <div>
-                            <span style="font-weight: 600; font-size: 16px; color: #111827;">{report.get('report_name', rtype)}</span>
-                            <span style="background: #e5e7eb; color: #374151; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-left: 8px;">{rtype}</span>
+                            <span style="font-weight: 600; font-size: 16px; color: #1d1d1f;">{report.get('report_name', rtype)}</span>
+                            <span style="background: rgba(0, 0, 0, 0.06); color: #86868b; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-left: 8px;">{rtype}</span>
                         </div>
-                        <span style="color: #9ca3af; font-size: 12px;">{created[:16] if created else 'N/A'}</span>
+                        <span style="color: #8e8e93; font-size: 12px;">{created[:16] if created else 'N/A'}</span>
                     </div>
-                    <div style="display: flex; gap: 24px; color: #6b7280; font-size: 13px; flex-wrap: wrap;">
+                    <div style="display: flex; gap: 24px; color: #86868b; font-size: 13px; flex-wrap: wrap;">
                         <span>来源: {'系统报告' if source == 'general' else '产品评估'}</span>
                         <span>生成者: {report.get('generated_by', '系统自动')}</span>
                         {f'<span>日期: {report.get("report_date", "N/A")}</span>' if report.get('report_date') else ''}
                         {f'<span>总分: {report.get("total_score", "N/A")}</span>' if report.get('total_score') else ''}
                         {f'<span>决策: {report.get("decision", "N/A")}</span>' if report.get('decision') else ''}
                     </div>
-                    {f'<div style="margin-top: 8px; font-size: 12px; color: #9ca3af;">文件路径: {report.get("file_path", "")}</div>' if report.get('file_path') else ''}
-                    {f'<div style="margin-top: 8px; padding: 8px; background: #f9fafb; border-radius: 4px; font-size: 13px; color: #374151;">{report.get("content", "")[:200]}...</div>' if report.get('content') else ''}
+                    {f'<div style="margin-top: 8px; font-size: 12px; color: #8e8e93;">文件路径: {report.get("file_path", "")}</div>' if report.get('file_path') else ''}
+                    {f'<div style="margin-top: 8px; padding: 8px; background: #ffffff; border-radius: 4px; font-size: 13px; color: #86868b;">{report.get("content", "")[:200]}...</div>' if report.get('content') else ''}
                 </div>
                 """, unsafe_allow_html=True)
 
