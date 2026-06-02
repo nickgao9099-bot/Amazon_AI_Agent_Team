@@ -3,7 +3,7 @@
 分析 Amazon 广告报表，生成优化建议
 """
 
-from typing import Dict, List, Optional, Any, Tuple
+from typing import Dict, List, Optional, Any, Tuple, Callable
 import pandas as pd
 
 from .base_agent import DataAgent
@@ -45,18 +45,21 @@ class AdsAgent(DataAgent):
             {'id': 'report', 'name': '生成报告', 'description': '汇总分析结果'}
         ]
     
-    def run(self, data: pd.DataFrame = None, target_acos: float = None, **kwargs) -> Dict[str, Any]:
+    def run(self, data: pd.DataFrame = None, target_acos: float = None,
+            progress_callback: Callable = None, **kwargs) -> Dict[str, Any]:
         """
         运行广告分析完整流程
         
         Args:
             data: 广告数据
             target_acos: 目标 ACoS
+            progress_callback: 进度回调 fn(step_name, step_index, total_steps, detail)
         
         Returns:
             分析结果
         """
         steps = self.get_steps()
+        total_steps = len(steps)
         completed_steps = []
         findings = []
         
@@ -88,6 +91,8 @@ class AdsAgent(DataAgent):
                 description=f'共 {len(data)} 行数据'
             )
             findings.append(f'读取 {len(data)} 行广告数据')
+            if progress_callback:
+                progress_callback('读取文件', 1, total_steps, f'共 {len(data)} 行数据')
             
             # ========== 步骤 2: 字段识别 ==========
             self.set_status(
@@ -128,6 +133,8 @@ class AdsAgent(DataAgent):
                 description=f'识别到 {sum(1 for v in mapping.values() if v)} 个字段'
             )
             findings.append(f'成功识别 {sum(1 for v in mapping.values() if v)} 个字段')
+            if progress_callback:
+                progress_callback('字段识别', 2, total_steps, f'识别 {sum(1 for v in mapping.values() if v)} 个字段')
             
             # ========== 步骤 3: 数据清洗 ==========
             self.set_status(
@@ -154,6 +161,8 @@ class AdsAgent(DataAgent):
                 description=clean_desc
             )
             findings.append(clean_desc)
+            if progress_callback:
+                progress_callback('数据清洗', 3, total_steps, clean_desc)
             
             # ========== 步骤 4: 指标计算 ==========
             self.set_status(
@@ -191,6 +200,8 @@ class AdsAgent(DataAgent):
             )
             findings.append(f"整体 ACoS: {self.summary.get('overall_acos', 0):.1f}%")
             findings.append(f"整体 ROAS: {self.summary.get('overall_roas', 0):.2f}x")
+            if progress_callback:
+                progress_callback('指标计算', 4, total_steps, metrics_desc)
             
             # ========== 步骤 5: 异常识别 ==========
             self.set_status(
@@ -208,21 +219,20 @@ class AdsAgent(DataAgent):
             
             # 按关键词分组汇总
             if 'keyword' in self.processed_data.columns:
-                grouped = self.processed_data.groupby('keyword').agg({
-                    'impressions': 'sum',
-                    'clicks': 'sum',
-                    'spend': 'sum',
-                    'sales': 'sum',
-                    'orders': 'sum',
-                    'campaign': 'first'
-                }).reset_index()
+                agg_spec = {}
+                for c in ['impressions', 'clicks', 'spend', 'sales', 'orders']:
+                    if c in self.processed_data.columns:
+                        agg_spec[c] = 'sum'
+                if 'campaign' in self.processed_data.columns:
+                    agg_spec['campaign'] = 'first'
+                grouped = self.processed_data.groupby('keyword').agg(agg_spec).reset_index()
                 
                 # 添加计算指标
                 metrics_data = []
                 for _, row in grouped.iterrows():
                     metrics = self.calculator.calculate_ad_metrics(row)
                     metrics['keyword'] = row['keyword']
-                    metrics['campaign'] = row['campaign']
+                    metrics['campaign'] = row.get('campaign', 'Unknown')
                     metrics_data.append(metrics)
                 
                 self.analysis_df = pd.DataFrame(metrics_data)
@@ -239,6 +249,8 @@ class AdsAgent(DataAgent):
                 description=anomaly_desc
             )
             findings.append(anomaly_desc)
+            if progress_callback:
+                progress_callback('异常识别', 5, total_steps, anomaly_desc)
             
             # ========== 步骤 6: 动作建议 ==========
             self.set_status(
@@ -269,6 +281,8 @@ class AdsAgent(DataAgent):
                 description=rec_desc
             )
             findings.append(rec_desc)
+            if progress_callback:
+                progress_callback('动作建议', 6, total_steps, rec_desc)
             
             # ========== 步骤 7: 生成报告 ==========
             self.set_status(
@@ -312,6 +326,8 @@ class AdsAgent(DataAgent):
             else:
                 completed_steps = self._mark_step_complete('report', completed_steps)
                 self._complete_successfully(findings=findings)
+                if progress_callback:
+                    progress_callback('生成报告', 7, total_steps, f'{len(self.recommendations)} 条建议已生成')
             
             return {
                 'success': True,

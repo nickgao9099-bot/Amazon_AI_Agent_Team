@@ -1,267 +1,354 @@
 """
 LLM 客户端服务模块
-预留 OpenAI API 接口
+支持 OpenAI-compatible API 接口，可接入多种模型
 """
 
 import os
-from typing import Dict, List, Optional, Any
-from datetime import datetime
 import json
+import re
+import ssl
+from typing import Dict, List, Optional, Any, Tuple
+from datetime import datetime
+from urllib.request import Request, urlopen
+from urllib.error import URLError, HTTPError
 
-# 预留 OpenAI 导入（v0.1 暂不使用）
-# from openai import OpenAI
+from dotenv import load_dotenv
+
+# 启动时加载 .env 文件，使 os.getenv("OPENAI_API_KEY") 生效
+_ENV_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__)))), ".env")
+load_dotenv(_ENV_PATH)
 
 
 class LLMClient:
-    """LLM 客户端（预留）"""
-    
-    def __init__(self, api_key: str = None, model: str = "gpt-4o-mini"):
+    """LLM 客户端，支持 OpenAI-compatible API"""
+
+    def __init__(
+        self,
+        api_key: str = None,
+        api_base: str = None,
+        model: str = "gpt-4o-mini",
+        verify_ssl: bool = True,
+    ):
         """
         初始化 LLM 客户端
-        
+
         Args:
-            api_key: OpenAI API Key，从环境变量或 .env 读取
-            model: 使用的模型
+            api_key: API Key，优先参数，其次环境变量 OPENAI_API_KEY
+            api_base: API 端点，默认 https://api.openai.com/v1，支持自定义
+            model: 模型名称
+            verify_ssl: 是否验证 SSL 证书，部分私有部署需关闭
         """
-        self.api_key = api_key or os.getenv('OPENAI_API_KEY')
+        self.api_key = api_key or os.getenv("OPENAI_API_KEY")
+        self.api_base = (api_base or "https://api.openai.com/v1").rstrip("/")
         self.model = model
-        self.enabled = False  # v0.1 暂不启用
-        
-        # 预留: 如果有 API Key，可以启用
-        # if self.api_key:
-        #     self.client = OpenAI(api_key=self.api_key)
-        #     self.enabled = True
-    
+        self.verify_ssl = verify_ssl
+        self._enabled = bool(self.api_key)
+
+    @property
+    def enabled(self) -> bool:
+        return self._enabled
+
+    @enabled.setter
+    def enabled(self, value: bool):
+        self._enabled = value and bool(self.api_key)
+
     def is_enabled(self) -> bool:
-        """检查是否已启用"""
-        return self.enabled
-    
+        return self._enabled
+
+    def configure(
+        self,
+        api_key: str = None,
+        api_base: str = None,
+        model: str = None,
+        verify_ssl: bool = None,
+    ):
+        """运行时更新配置"""
+        if api_key:
+            self.api_key = api_key
+            self._enabled = True
+        if api_base:
+            self.api_base = api_base.rstrip("/")
+        if model:
+            self.model = model
+        if verify_ssl is not None:
+            self.verify_ssl = verify_ssl
+
+    # ==================== 核心 API 调用 ====================
+
+    def chat_completion(
+        self,
+        messages: List[Dict[str, str]],
+        temperature: float = 0.7,
+        max_tokens: int = 2000,
+        response_format: Dict[str, str] = None,
+    ) -> Tuple[bool, Optional[str], str]:
+        """
+        调用 OpenAI-compatible Chat Completion API
+
+        Returns:
+            (success, content, error_message)
+        """
+        if not self._enabled:
+            return False, None, "LLM 未启用，请配置 API Key"
+
+        url = f"{self.api_base}/chat/completions"
+
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if response_format:
+            payload["response_format"] = response_format
+
+        try:
+            data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            req = Request(url, data=data, method="POST")
+            req.add_header("Content-Type", "application/json")
+            req.add_header("Authorization", f"Bearer {self.api_key}")
+
+            ctx = _get_ssl_context(self.verify_ssl)
+            with urlopen(req, timeout=120, context=ctx) as resp:
+                result = json.loads(resp.read().decode("utf-8"))
+                content = result["choices"][0]["message"]["content"]
+                return True, content.strip(), ""
+
+        except HTTPError as e:
+            error_body = ""
+            try:
+                error_body = e.read().decode("utf-8")[:500]
+            except Exception:
+                pass
+            return False, None, f"API 请求失败 (HTTP {e.code}): {error_body}"
+
+        except URLError as e:
+            return False, None, f"网络连接失败: {str(e.reason)}"
+
+        except Exception as e:
+            return False, None, f"调用失败: {str(e)}"
+
+    # ==================== 广告深度诊断 ====================
+
+    def diagnose_ads(
+        self,
+        context: Dict[str, Any],
+        temperature: float = 0.5,
+    ) -> Tuple[bool, Optional[Dict[str, Any]], str]:
+        """
+        广告 AI 深度诊断
+
+        Args:
+            context: 由 ads_ai_context_builder 构建的压缩上下文
+            temperature: 创造性温度（建议 0.5，保持策略稳定性）
+
+        Returns:
+            (success, parsed_json_dict, error_message)
+        """
+        # 1. 读取系统提示词
+        system_prompt = self._load_diagnosis_prompt()
+
+        # 2. 构建用户消息
+        user_message = json.dumps(context, indent=2, ensure_ascii=False)
+
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {
+                "role": "user",
+                "content": f"请基于以下广告分析数据，进行深度诊断并输出严格 JSON：\n\n{user_message}",
+            },
+        ]
+
+        # 3. 调用 LLM
+        success, content, error = self.chat_completion(
+            messages=messages,
+            temperature=temperature,
+            max_tokens=3000,
+        )
+
+        if not success:
+            return False, None, error
+
+        # 4. 解析 JSON
+        return self._parse_diagnosis_json(content, content)
+
+    def _load_diagnosis_prompt(self) -> str:
+        """加载诊断提示词"""
+        prompt_paths = [
+            os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+                os.path.abspath(__file__)))), "prompts", "ads_deep_diagnosis_prompt.md"),
+            os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                         "prompts", "ads_deep_diagnosis_prompt.md"),
+        ]
+        for path in prompt_paths:
+            if os.path.exists(path):
+                with open(path, "r", encoding="utf-8") as f:
+                    return f.read()
+        # 兜底
+        return "你是资深 Amazon Ads 广告优化专家。请基于输入数据进行深度诊断，输出严格 JSON。"
+
+    def _parse_diagnosis_json(
+        self,
+        raw_content: str,
+        fallback_content: str,
+    ) -> Tuple[bool, Optional[Dict[str, Any]], str]:
+        """
+        解析 AI 返回的 JSON
+
+        处理各种异常情况：
+        - Markdown 代码块包裹
+        - 首尾多余文本
+        - JSON 解析失败重试
+        """
+        content = raw_content.strip()
+
+        # 尝试提取 ```json ... ``` 代码块
+        if "```json" in content:
+            match = re.search(r"```json\s*\n?(.*?)\n?\s*```", content, re.DOTALL)
+            if match:
+                content = match.group(1).strip()
+        elif "```" in content:
+            match = re.search(r"```\s*\n?(.*?)\n?\s*```", content, re.DOTALL)
+            if match:
+                content = match.group(1).strip()
+
+        # 尝试找到第一个 { 和最后一个 }
+        first_brace = content.find("{")
+        last_brace = content.rfind("}")
+        if first_brace != -1 and last_brace != -1:
+            content = content[first_brace : last_brace + 1]
+
+        # 解析 JSON
+        try:
+            result = json.loads(content)
+            return True, result, ""
+        except json.JSONDecodeError as e:
+            # 尝试基础清理后重试
+            try:
+                cleaned = content.replace("\n", " ").replace("\r", " ")
+                result = json.loads(cleaned)
+                return True, result, ""
+            except json.JSONDecodeError:
+                pass
+
+            return (
+                False,
+                {"raw_response": raw_content},
+                f"AI 返回无法解析为 JSON: {str(e)}",
+            )
+
+    # ==================== 模板回退（无 API Key 时） ====================
+
+    def diagnose_ads_template(
+        self,
+        context: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        无 AI 时的模板诊断（规则回退）
+        """
+        summary = context.get("account_summary", {})
+        acos = summary.get("acos", 0)
+        target_acos = context.get("business_context", {}).get("target_acos", 25)
+        findings = context.get("rule_findings", {})
+        waste_count = len(findings.get("waste_terms", []))
+        high_acos_count = len(findings.get("high_acos_terms", []))
+        potential_count = len(findings.get("potential_terms", []))
+
+        # 健康分计算
+        if acos <= target_acos:
+            health_score = 80
+            status = "盈利期"
+        elif acos <= target_acos * 1.5:
+            health_score = 60
+            status = "防守期"
+        elif acos <= target_acos * 2:
+            health_score = 40
+            status = "危险期"
+        else:
+            health_score = 20
+            status = "危险期"
+
+        # 减分
+        health_score -= min(waste_count * 5, 20)
+        health_score -= min(high_acos_count * 3, 15)
+        health_score = max(health_score, 0)
+
+        return {
+            "summary": f"当前 ACoS {acos:.1f}%，目标 {target_acos}%（模板诊断，非 AI 分析）",
+            "overall_judgement": {
+                "health_score": health_score,
+                "status": status,
+                "main_issue": f"发现 {waste_count} 个烧钱词，{high_acos_count} 个高 ACoS 词" if waste_count or high_acos_count else "未发现严重问题",
+            },
+            "key_findings": [],
+            "actions": [],
+            "do_not_touch": [],
+            "watchlist": [],
+            "boss_brief": f"当前 ACoS {acos:.1f}%（目标 {target_acos}%），" +
+                          f"发现 {waste_count} 个烧钱词和 {high_acos_count} 个高 ACoS 词，" +
+                          f"{potential_count} 个潜力词。建议优先处理 P0 问题。" if waste_count or high_acos_count else f"当前 ACoS {acos:.1f}%，运营正常。",
+            "_template_mode": True,
+        }
+
+    # ==================== 老板简报（保留原有方法兼容） ====================
+
     def generate_briefing(
         self,
         ads_summary: Dict[str, Any],
         profit_summary: Dict[str, Any],
-        recommendations: List[Dict[str, Any]]
+        recommendations: List[Dict[str, Any]],
     ) -> str:
-        """
-        生成老板简报
-        
-        Args:
-            ads_summary: 广告汇总数据
-            profit_summary: 利润汇总数据
-            recommendations: 建议列表
-        
-        Returns:
-            简报内容
-        """
-        if not self.enabled:
+        """生成老板简报（保留原有兼容性）"""
+        if not self._enabled:
             return self._generate_briefing_template(ads_summary, profit_summary, recommendations)
-        
-        # 预留: 调用 OpenAI API
-        # prompt = self._build_briefing_prompt(ads_summary, profit_summary, recommendations)
-        # response = self.client.chat.completions.create(
-        #     model=self.model,
-        #     messages=[
-        #         {"role": "system", "content": "你是一位经验丰富的Amazon运营总监..."},
-        #         {"role": "user", "content": prompt}
-        #     ],
-        #     temperature=0.7
-        # )
-        # return response.choices[0].message.content
-    
-    def _generate_briefing_template(
-        self,
-        ads_summary: Dict[str, Any],
-        profit_summary: Dict[str, Any],
-        recommendations: List[Dict[str, Any]]
-    ) -> str:
-        """
-        使用模板生成简报（v0.1 使用模板）
-        
-        此方法将在 v0.2 被 OpenAI API 调用替代
-        """
-        today = datetime.now().strftime('%Y-%m-%d')
-        
-        # 提取关键数据
-        total_campaigns = ads_summary.get('total_campaigns', 0)
-        total_spend = ads_summary.get('total_spend', 0)
-        total_sales = ads_summary.get('total_sales', 0)
-        overall_acos = ads_summary.get('overall_acos', 0)
-        overall_roas = ads_summary.get('overall_roas', 0)
-        
-        # 按优先级分类建议
-        p0_recs = [r for r in recommendations if r.get('priority') == 'P0']
-        p1_recs = [r for r in recommendations if r.get('priority') == 'P1']
-        pending_approvals = len([r for r in recommendations if r.get('needs_confirmation')])
-        
-        # 生成报告
+
+        # AI 模式
+        prompt = self._build_briefing_prompt(ads_summary, profit_summary, recommendations)
+        success, content, _ = self.chat_completion(
+            messages=[
+                {"role": "system", "content": "你是一位经验丰富的 Amazon 运营总监，生成每日运营简报。"},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.7,
+        )
+        if success and content:
+            return content
+        return self._generate_briefing_template(ads_summary, profit_summary, recommendations)
+
+    def _generate_briefing_template(self, ads_summary, profit_summary, recommendations) -> str:
+        """模板简报（保留原有逻辑）"""
+        today = datetime.now().strftime("%Y-%m-%d")
+        total_spend = ads_summary.get("total_spend", 0)
+        total_sales = ads_summary.get("total_sales", 0)
+        overall_acos = ads_summary.get("overall_acos", 0)
+        p0_recs = [r for r in recommendations if r.get("priority") == "P0"]
+        p1_recs = [r for r in recommendations if r.get("priority") == "P1"]
+        pending = len([r for r in recommendations if r.get("needs_confirmation")])
+
         report = f"""# 今日 Amazon AI 运营简报
 
-**日期**: {today}
-**生成时间**: {datetime.now().strftime('%H:%M')}
+**日期**: {today} | **生成时间**: {datetime.now().strftime('%H:%M')}
 
----
-
-## 一、今日概况
-
+## 今日概况
 | 指标 | 数值 |
 |------|------|
-| 分析 Campaign 数 | {total_campaigns} |
 | 总广告花费 | ${total_spend:,.2f} |
 | 总销售额 | ${total_sales:,.2f} |
 | 整体 ACoS | {overall_acos:.1f}% |
-| 整体 ROAS | {overall_roas:.2f}x |
-| 发现 P0 问题 | {len(p0_recs)} 个 |
-| 发现 P1 问题 | {len(p1_recs)} 个 |
-| 待审批事项 | {pending_approvals} 项 |
+| P0 问题 | {len(p0_recs)} 个 |
+| 待审批 | {pending} 项 |
 
----
-
-## 二、今日最重要的 3 个问题
-
+## 最重要的 3 个问题
 """
-        
-        # 添加 P0 问题
         for i, rec in enumerate(p0_recs[:3], 1):
-            report += f"""
-### {i}. {rec.get('object_name', 'Unknown')}
+            report += f"\n{i}. **{rec.get('object_name', 'N/A')}**: {rec.get('issue', '')}\n"
 
-- **问题**: {rec.get('issue', 'N/A')}
-- **动作**: {rec.get('action', 'N/A')}
-- **风险等级**: {rec.get('risk_level', 'N/A')}
-- **判断依据**: {rec.get('reasoning', 'N/A')}
-"""
-        
-        if not p0_recs:
-            report += "\n今日暂无 P0 级别问题，运营状况良好。\n"
-        
-        report += """
-
----
-
-## 三、今日建议优先处理的 5 个动作
-
-| 优先级 | 对象 | 动作 | 调整幅度 | 风险 |
-|--------|------|------|----------|------|
-"""
-        
-        # 添加前 5 个建议
-        for rec in recommendations[:5]:
-            report += f"| {rec.get('priority', 'N/A')} | {rec.get('object_name', 'Unknown')[:20]}... | {rec.get('action', 'N/A')} | {rec.get('adjustment', 'N/A')} | {rec.get('risk_level', 'N/A')} |"
-        
-        report += """
-
----
-
-## 四、广告端关键发现
-
-"""
-        
-        if ads_summary:
-            report += f"""
-- 共分析 **{total_campaigns}** 个广告活动
-- 整体 ACoS **{overall_acos:.1f}%**，整体 ROAS **{overall_roas:.2f}x**
-- 广告花费合计 **${total_spend:,.2f}**，带来销售 **${total_sales:,.2f}**
-"""
-            
-            if p0_recs:
-                report += f"- 发现 **{len(p0_recs)}** 个 P0 问题需要立即处理\n"
-            if p1_recs:
-                report += f"- 发现 **{len(p1_recs)}** 个 P1 问题需要尽快处理\n"
-        else:
-            report += "暂无广告数据\n"
-        
-        report += """
-
----
-
-## 五、利润端关键风险
-
-"""
-        
-        if profit_summary:
-            high_risk = profit_summary.get('high_risk_count', 0)
-            medium_risk = profit_summary.get('medium_risk_count', 0)
-            total_skus = profit_summary.get('total_skus', 0)
-            
-            report += f"""
-- 共分析 **{total_skus}** 个 SKU
-- 高风险 SKU: **{high_risk}** 个
-- 中风险 SKU: **{medium_risk}** 个
-"""
-        else:
-            report += "暂无利润数据\n"
-        
-        report += f"""
-
----
-
-## 六、需要老板确认的事项
-
-| 来源 | 对象 | 建议动作 | 风险 |
-|------|------|----------|------|
-"""
-        
-        # 添加需要确认的建议
-        need_confirm = [r for r in recommendations if r.get('needs_confirmation')]
-        if need_confirm:
-            for rec in need_confirm[:5]:
-                report += f"| {rec.get('source', '广告分析')} | {rec.get('object_name', 'Unknown')[:20]}... | {rec.get('action', 'N/A')} | {rec.get('risk_level', 'N/A')} |\n"
-        else:
-            report += "\n暂无待确认事项\n"
-        
-        report += """
-
----
-
-## 七、建议交给运营执行的事项
-
-"""
-        
-        can_execute = [r for r in recommendations if not r.get('needs_confirmation')][:5]
-        if can_execute:
-            for i, rec in enumerate(can_execute, 1):
-                report += f"{i}. **{rec.get('action', 'N/A')}** - {rec.get('object_name', 'Unknown')}\n"
-        else:
-            report += "暂无可直接执行的事项\n"
-        
-        report += """
-
----
-
-## 八、明日继续观察项
-
-"""
-        
-        p2_recs = [r for r in recommendations if r.get('priority') == 'P2']
-        if p2_recs:
-            for rec in p2_recs[:3]:
-                report += f"- {rec.get('object_name', 'Unknown')}: {rec.get('issue', 'N/A')}\n"
-        else:
-            report += "暂无需要继续观察的项\n"
-        
-        report += f"""
-
----
-
-*此报告由 Amazon AI Agent Team 自动生成*
-*报告时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}*
-"""
-        
+        report += f"\n*此报告由 Amazon AI Agent Team 自动生成*"
         return report
-    
-    def _build_briefing_prompt(
-        self,
-        ads_summary: Dict[str, Any],
-        profit_summary: Dict[str, Any],
-        recommendations: List[Dict[str, Any]]
-    ) -> str:
-        """
-        构建简报生成提示词（用于 OpenAI API）
-        
-        此方法在 v0.2 启用 LLM 时使用
-        """
-        prompt = f"""
-作为 Amazon 运营总监，请根据以下数据生成一份简洁的每日运营简报：
+
+    def _build_briefing_prompt(self, ads_summary, profit_summary, recommendations) -> str:
+        return f"""作为 Amazon 运营总监，请生成每日运营简报：
 
 【广告数据】
 {json.dumps(ads_summary, indent=2, ensure_ascii=False)}
@@ -272,33 +359,185 @@ class LLMClient:
 【建议列表】
 {json.dumps(recommendations, indent=2, ensure_ascii=False)}
 
-请按以下格式生成简报：
-1. 今日最重要的 3 个问题
-2. 今日建议优先处理的 5 个动作
-3. 广告端关键发现
-4. 利润端关键风险
-5. 需要老板确认的事项
-6. 建议交给运营执行的事项
-7. 明日继续观察项
+要求：简洁明了，突出最重要的信息。"""
 
-要求：
-- 简洁明了，每项不超过 100 字
-- 突出最重要的信息
-- 建议具有可执行性
-"""
-        return prompt
-    
     def summarize_findings(self, data: List[Dict[str, Any]]) -> str:
-        """
-        汇总发现（预留接口）
-        
-        v0.2 可用于 AI 辅助分析
-        """
-        if not self.enabled:
+        """汇总发现"""
+        if not self._enabled:
             return f"共发现 {len(data)} 项数据"
-        
-        # 预留: 调用 OpenAI API 进行汇总
+        return f"共发现 {len(data)} 项数据"
+
+    # ==================== 独立函数式 API（新增） ====================
+
+    def diagnose_ads_from_context(
+        self,
+        ads_ai_context: Dict[str, Any],
+        temperature: float = 0.2,
+        max_tokens: int = 4000,
+    ) -> Tuple[bool, Optional[Dict[str, Any]], str]:
+        """
+        基于预构建的 ads_ai_context 进行 AI 深度诊断（新版接口）
+
+        Args:
+            ads_ai_context: 由 ads_ai_context_builder 生成的压缩上下文
+            temperature: 温度
+            max_tokens: 最大 token
+
+        Returns:
+            (success, parsed_dict, error_message)
+        """
+        system_prompt = self._load_diagnosis_prompt()
+        user_message = json.dumps(ads_ai_context, indent=2, ensure_ascii=False)
+
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": f"请基于以下广告分析数据，进行深度诊断并输出严格 JSON：\n\n{user_message}"},
+        ]
+
+        success, content, error = self.chat_completion(
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+        )
+
+        if not success:
+            return False, None, error
+
+        return self._parse_diagnosis_json(content, content)
+
+
+# ==================== 全局工具函数 ====================
+
+
+def call_llm_json(
+    messages: list,
+    model: str,
+    api_base_url: str,
+    api_key: str,
+    temperature: float = 0.2,
+    max_tokens: int = 4000,
+    verify_ssl: bool = True,
+) -> dict:
+    """
+    独立函数：调用 OpenAI-compatible API 并返回解析后的 JSON dict
+
+    Args:
+        messages: OpenAI 格式的消息列表 [{"role": "system", "content": "..."}, ...]
+        model: 模型名称
+        api_base_url: API 端点，如 https://api.openai.com/v1
+        api_key: API Key
+        temperature: 温度
+        max_tokens: 最大 token
+
+    Returns:
+        解析后的 dict，含 _success / _error / raw_response 等字段
+    """
+    result = {"_success": False, "_error": "", "raw_response": ""}
+
+    if not api_key:
+        result["_error"] = "未配置 API Key"
+        return result
+
+    url = f"{api_base_url.rstrip('/')}/chat/completions"
+
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
+
+    try:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        req = Request(url, data=data, method="POST")
+        req.add_header("Content-Type", "application/json")
+        req.add_header("Authorization", f"Bearer {api_key}")
+
+        ctx = _get_ssl_context(verify_ssl)
+        with urlopen(req, timeout=120, context=ctx) as resp:
+            resp_data = json.loads(resp.read().decode("utf-8"))
+            content = resp_data["choices"][0]["message"]["content"].strip()
+
+    except HTTPError as e:
+        try:
+            err = e.read().decode("utf-8")[:500]
+        except Exception:
+            err = str(e)
+        result["_error"] = f"API 请求失败 (HTTP {e.code}): {err}"
+        result["raw_response"] = err
+        return result
+    except URLError as e:
+        result["_error"] = f"网络连接失败: {str(e.reason)}"
+        return result
+    except Exception as e:
+        result["_error"] = f"调用失败: {str(e)}"
+        return result
+
+    result["raw_response"] = content
+
+    # ---- JSON 解析 ----
+    parsed = _parse_json_safe(content)
+    if parsed is not None:
+        for k, v in parsed.items():
+            result[k] = v
+        result["_success"] = True
+    else:
+        result["_success"] = False
+        result["_error"] = "AI 返回内容不是合法 JSON，请检查模型输出或降低 temperature"
+
+    return result
+
+
+def _get_ssl_context(verify: bool) -> ssl.SSLContext:
+    """获取 SSL 上下文，verify=False 时跳过证书验证"""
+    if verify:
+        return ssl.create_default_context()
+    return ssl._create_unverified_context()
+
+
+def _parse_json_safe(raw: str):
+    """安全解析 JSON，处理 Markdown 代码块包裹等"""
+    content = raw.strip()
+
+    # 提取 ```json ... ``` 或 ``` ... ```
+    if "```" in content:
+        m = re.search(r"```(?:json)?\s*\n?(.*?)\n?\s*```", content, re.DOTALL)
+        if m:
+            content = m.group(1).strip()
+
+    # 截取 { ... }
+    first = content.find("{")
+    last = content.rfind("}")
+    if first != -1 and last != -1:
+        content = content[first : last + 1]
+
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        try:
+            return json.loads(content.replace("\n", " ").replace("\r", " "))
+        except json.JSONDecodeError:
+            return None
+
+
+def load_ai_settings() -> dict:
+    """加载 AI 配置，优先从环境变量读取 API Key"""
+    config_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))), "config", "ai_settings.json")
+    settings = {}
+    try:
+        if os.path.exists(config_path):
+            with open(config_path, "r", encoding="utf-8") as f:
+                settings = json.load(f)
+    except Exception:
         pass
+
+    # 优先使用环境变量中的 API Key
+    env_api_key = os.getenv("OPENAI_API_KEY")
+    if env_api_key:
+        settings["api_key"] = env_api_key
+
+    return settings
 
 
 # 全局实例

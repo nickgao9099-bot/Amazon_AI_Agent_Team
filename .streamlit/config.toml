@@ -7,4 +7,4 @@ textColor = "#1d1d1f"
 font = "sans serif"
 
 [server]
-headless = true
+# headless = true  # 注释掉，否则会隐藏侧边栏切换按钮

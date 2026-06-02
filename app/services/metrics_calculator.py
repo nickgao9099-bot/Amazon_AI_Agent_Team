@@ -121,21 +121,19 @@ class MetricsCalculator:
         """
         # 按 Campaign 分组汇总
         if 'campaign' in df.columns:
-            grouped = df.groupby('campaign').agg({
-                'impressions': 'sum',
-                'clicks': 'sum',
-                'spend': 'sum',
-                'sales': 'sum',
-                'orders': 'sum'
-            }).reset_index()
+            agg_spec = {}
+            for c in ['impressions', 'clicks', 'spend', 'sales', 'orders']:
+                if c in df.columns:
+                    agg_spec[c] = 'sum'
+            grouped = df.groupby('campaign').agg(agg_spec).reset_index()
         else:
             grouped = pd.DataFrame([{
                 'campaign': 'All',
-                'impressions': df['impressions'].sum(),
-                'clicks': df['clicks'].sum(),
-                'spend': df['spend'].sum(),
-                'sales': df['sales'].sum(),
-                'orders': df['orders'].sum()
+                'impressions': df['impressions'].sum() if 'impressions' in df.columns else 0,
+                'clicks': df['clicks'].sum() if 'clicks' in df.columns else 0,
+                'spend': df['spend'].sum() if 'spend' in df.columns else 0,
+                'sales': df['sales'].sum() if 'sales' in df.columns else 0,
+                'orders': df['orders'].sum() if 'orders' in df.columns else 0
             }])
         
         # 计算汇总指标
@@ -281,9 +279,13 @@ def calculate_all_metrics(df: pd.DataFrame, target_acos: float = None) -> Tuple[
         metrics = calculator.calculate_ad_metrics(row)
         metrics_list.append(metrics)
     
-    # 合并到原 DataFrame
+    # 合并到原 DataFrame（只追加新指标列，避免重复列名）
     metrics_df = pd.DataFrame(metrics_list)
-    df_result = pd.concat([df.reset_index(drop=True), metrics_df], axis=1)
+    metric_cols = [c for c in metrics_df.columns if c not in df.columns]
+    if metric_cols:
+        df_result = pd.concat([df.reset_index(drop=True), metrics_df[metric_cols].reset_index(drop=True)], axis=1)
+    else:
+        df_result = df.copy()
     
     # 计算汇总
     summary = calculator.calculate_campaign_summary(df)

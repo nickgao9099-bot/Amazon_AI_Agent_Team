@@ -247,15 +247,14 @@ class DataAgent(BaseAgent):
         self._update_progress('preprocess', 10, 2)
         return True
     
-    @abstractmethod
     def analyze(self) -> Dict[str, Any]:
         """
-        执行分析（子类必须实现）
+        执行分析（子类可重写）
         
         Returns:
             分析结果
         """
-        pass
+        return {}
     
     def run(self, data: pd.DataFrame = None, **kwargs) -> Dict[str, Any]:
         """

@@ -146,26 +146,33 @@ class AmazonFieldMapping:
     # 核心指标字段（多种可能的字段名）
     IMPRESSIONS = [
         'impressions', 'Impressions', 'impression',
+        'impressions 7 day total',
         '展示', '展示量'
     ]
     
     CLICKS = [
         'clicks', 'Clicks', 'click',
+        'clicks 7 day total',
         '点击', '点击量'
     ]
     
     SPEND = [
         'spend', 'Spend', 'cost', 'Cost', 'totalSpend', 'totalCost',
+        'Spend(USD)', 'Cost(USD)',
         '花费', '消耗', '广告花费'
     ]
     
     SALES = [
         'sales', 'Sales', 'totalSales', 'orderItemRevenue', 'productSales',
+        '7 Day Total Sales', '14 Day Total Sales', '7 Day Total Sales ($)',
+        '14 Day Total Sales ($)', 'Sales(USD)',
         '销售额', '销售', '订单销售额'
     ]
     
     ORDERS = [
         'orders', 'Orders', 'order', 'units', 'unitsOrdered',
+        '7 Day Total Orders (#)', '14 Day Total Orders (#)',
+        '7 Day Total Units (#)', '14 Day Total Units (#)',
         '订单', '订单数', '购买次数'
     ]
     
@@ -183,7 +190,8 @@ class AmazonFieldMapping:
     ]
     
     KEYWORD = [
-        'keyword', 'keywordText', 'keyword text', 'matchType',
+        'keyword', 'keywordText', 'keyword text', 'customer search term',
+        'search term', 'targeting', 'matchType',
         'Keyword', 'targeting', 'targetingExpression',
         '关键词', '投放'
     ]
@@ -191,6 +199,12 @@ class AmazonFieldMapping:
     MATCH_TYPE = [
         'matchType', 'match type', 'Match Type',
         '匹配方式', '匹配类型'
+    ]
+
+    PLACEMENT = [
+        'placement', 'Placement', 'placements', 'Placements',
+        'placement classification', 'Placement Classification',
+        '广告位', '展示位置', '投放位置'
     ]
     
     # SKU 成本表字段

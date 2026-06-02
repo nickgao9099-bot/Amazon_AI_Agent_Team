@@ -53,8 +53,11 @@ class DataCleanerService:
             'issues_found': []
         }
         
-        # 1. 重命名列为标准名称
-        rename_map = {v: k for k, v in mapping.items() if v is not None}
+        # 1. 重命名列为标准名称（先到先得，避免多个字段映射到同一列时冲突）
+        rename_map = {}
+        for k, v in mapping.items():
+            if v is not None and v not in rename_map:
+                rename_map[v] = k
         if rename_map:
             df_clean = df_clean.rename(columns=rename_map)
             stats['renamed_columns'] = len(rename_map)
@@ -62,7 +65,9 @@ class DataCleanerService:
         # 2. 去除空行
         original_rows = len(df_clean)
         df_clean = df_clean.dropna(how='all')
-        df_clean = df_clean.dropna(subset=['spend', 'clicks', 'impressions', 'sku', 'selling_price'], how='all')
+        dropna_subset = [c for c in ['spend', 'clicks', 'impressions', 'sku', 'selling_price'] if c in df_clean.columns]
+        if dropna_subset:
+            df_clean = df_clean.dropna(subset=dropna_subset, how='all')
         stats['removed_empty_rows'] = original_rows - len(df_clean)
         
         # 3. 数值字段标准化
@@ -91,7 +96,7 @@ class DataCleanerService:
                     stats['filled_nulls'][field] = null_count
         
         # 4. 字符串字段标准化
-        string_fields = ['campaign', 'ad_group', 'keyword', 'sku', 'asin', 'product_name']
+        string_fields = ['campaign', 'ad_group', 'keyword', 'match_type', 'placement', 'sku', 'asin', 'product_name']
         for field in string_fields:
             if field in df_clean.columns:
                 df_clean[field] = df_clean[field].apply(lambda x: clean_string(x) if pd.notna(x) else '')

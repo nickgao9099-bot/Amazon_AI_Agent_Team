@@ -216,11 +216,28 @@ def detect_field_mapping(df_columns: List[str], field_options: List[str]) -> Opt
     Returns:
         匹配的字段名或 None
     """
+    def normalize_name(value: str) -> str:
+        return re.sub(r'[^\w\u4e00-\u9fff]+', '', clean_string(value).lower())
+
+    # 第一轮：精确/规范化匹配
     for col in df_columns:
         col_clean = clean_string(col).lower()
         for option in field_options:
-            if col_clean == option.lower() or col_clean.replace('_', '').replace('-', '') == option.lower().replace('_', '').replace('-', ''):
+            option_clean = option.lower()
+            if col_clean == option_clean or normalize_name(col) == normalize_name(option):
                 return col
+    
+    # 第二轮：中文/长字段兜底匹配。英文短词不用子串，避免 cost of sales 被识别为 sales/spend。
+    for col in df_columns:
+        col_clean = clean_string(col).lower()
+        for option in field_options:
+            option_clean = option.lower()
+            has_cjk = bool(re.search(r'[\u4e00-\u9fff]', option))
+            if has_cjk and len(option_clean) >= 2 and option_clean in col_clean:
+                return col
+            if len(option_clean) >= 6 and re.search(rf'\b{re.escape(option_clean)}\b', col_clean):
+                return col
+    
     return None
 
 
@@ -247,6 +264,7 @@ def build_field_mapping(df_columns: List[str]) -> Dict[str, Optional[str]]:
     mapping['ad_group'] = detect_field_mapping(df_columns, AmazonFieldMapping.AD_GROUP)
     mapping['keyword'] = detect_field_mapping(df_columns, AmazonFieldMapping.KEYWORD)
     mapping['match_type'] = detect_field_mapping(df_columns, AmazonFieldMapping.MATCH_TYPE)
+    mapping['placement'] = detect_field_mapping(df_columns, AmazonFieldMapping.PLACEMENT)
     
     # SKU 成本表字段
     mapping['sku'] = detect_field_mapping(df_columns, AmazonFieldMapping.SKU)

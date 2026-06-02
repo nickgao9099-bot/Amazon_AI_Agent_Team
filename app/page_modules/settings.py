@@ -9,6 +9,7 @@ import os
 from ..utils.constants import DefaultConfig
 from ..services.database import get_database
 from ..services.report_generator import get_report_generator
+from ..services.llm_client import get_llm_client
 
 
 def render_settings_page():
@@ -23,18 +24,23 @@ def render_settings_page():
     """, unsafe_allow_html=True)
     
     # ==================== 标签页 ====================
-    tab1, tab2, tab3, tab4 = st.tabs(["📊 默认配置", "📁 数据管理", "ℹ️ 关于系统", "🆘 帮助指南"])
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
+        "📊 默认配置", "🤖 AI 配置", "📁 数据管理", "ℹ️ 关于系统", "🆘 帮助指南"
+    ])
     
     with tab1:
         render_default_config()
     
     with tab2:
-        render_data_management()
+        render_ai_config()
     
     with tab3:
-        render_about_system()
+        render_data_management()
     
     with tab4:
+        render_about_system()
+    
+    with tab5:
         render_help_guide()
 
 
@@ -191,7 +197,7 @@ def render_about_system():
     | 项目 | 内容 |
     |------|------|
     | 系统名称 | Amazon AI Agent Team |
-    | 版本 | v0.1.0 |
+    | 版本 | v0.2 |
     | 开发日期 | 2026-05-08 |
     | 技术栈 | Python + Streamlit + Pandas + SQLite |
     """)
@@ -330,3 +336,260 @@ def render_help_guide():
         - 点击「重置 Agent」按钮
         - 刷新页面重新开始
         """)
+
+# ==================== AI 配置 ====================
+
+import json as _json
+import os as _os
+from urllib.request import Request, urlopen
+from urllib.error import URLError, HTTPError
+
+
+def _test_api_connection(api_base: str, api_key: str, model: str, verify_ssl: bool = True) -> tuple:
+    """测试 API 连接是否畅通
+
+    Returns:
+        (success: bool, message: str)
+    """
+    import ssl
+    url = f"{api_base.rstrip('/')}/chat/completions"
+    payload = _json.dumps({
+        "model": model,
+        "messages": [{"role": "user", "content": "test"}],
+        "max_tokens": 5,
+    }, ensure_ascii=False).encode("utf-8")
+
+    ctx = ssl.create_default_context() if verify_ssl else ssl._create_unverified_context()
+
+    try:
+        req = Request(url, data=payload, method="POST")
+        req.add_header("Content-Type", "application/json")
+        req.add_header("Authorization", f"Bearer {api_key}")
+
+        with urlopen(req, timeout=15, context=ctx) as resp:
+            if resp.status == 200:
+                return True, f"✅ 连接成功 — 模型 `{model}` 响应正常 (HTTP 200)"
+            return False, f"⚠️ API 返回 HTTP {resp.status}"
+
+    except HTTPError as e:
+        try:
+            err_body = e.read().decode("utf-8")[:300]
+            err_json = _json.loads(err_body)
+            err_msg = err_json.get("error", {}).get("message", err_body)
+        except Exception:
+            err_msg = str(e)
+        return False, f"❌ API 错误 (HTTP {e.code}): {err_msg}"
+
+    except URLError as e:
+        return False, f"❌ 无法连接到 `{api_base}` — {str(e.reason)}"
+
+    except Exception as e:
+        return False, f"❌ 连接失败: {str(e)}"
+
+_AI_CONFIG_PATH = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(
+    _os.path.abspath(__file__)))), "config", "ai_settings.json")
+
+_PROJECT_ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(
+    _os.path.abspath(__file__))))
+_ENV_PATH = _os.path.join(_PROJECT_ROOT, ".env")
+
+
+def _load_env_api_key() -> str:
+    """从 .env 文件读取 API Key"""
+    try:
+        if _os.path.exists(_ENV_PATH):
+            with open(_ENV_PATH, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line.startswith("OPENAI_API_KEY="):
+                        return line.split("=", 1)[1].strip().strip("\"'")
+    except Exception:
+        pass
+    return ""
+
+
+def _save_env_api_key(api_key: str):
+    """保存 API Key 到 .env 文件"""
+    lines = []
+    found = False
+    if _os.path.exists(_ENV_PATH):
+        with open(_ENV_PATH, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+    with open(_ENV_PATH, "w", encoding="utf-8") as f:
+        for line in lines:
+            if line.strip().startswith("OPENAI_API_KEY="):
+                f.write(f"OPENAI_API_KEY={api_key}\n")
+                found = True
+            else:
+                f.write(line)
+        if not found:
+            f.write(f"OPENAI_API_KEY={api_key}\n")
+
+
+def _load_ai_config() -> dict:
+    """加载 AI 配置，api_key 从 .env 读取"""
+    cfg = {}
+    try:
+        if _os.path.exists(_AI_CONFIG_PATH):
+            with open(_AI_CONFIG_PATH, "r", encoding="utf-8") as f:
+                cfg = _json.load(f)
+    except Exception:
+        pass
+    # api_key 从 .env 读取，配置文件中不再存储
+    cfg["api_key"] = _load_env_api_key()
+    return cfg
+
+
+def _save_ai_config(cfg: dict):
+    """保存 AI 配置，api_key 写 .env，其他写 config/ai_settings.json"""
+    from dotenv import load_dotenv
+
+    # 提取并保存 API Key 到 .env
+    api_key = cfg.pop("api_key", "")
+    if api_key:
+        _save_env_api_key(api_key)
+
+    # 其余配置写入 JSON
+    _os.makedirs(_os.path.dirname(_AI_CONFIG_PATH), exist_ok=True)
+    with open(_AI_CONFIG_PATH, "w", encoding="utf-8") as f:
+        _json.dump(cfg, f, indent=2, ensure_ascii=False)
+
+    # 恢复 cfg（调用方可能继续使用）
+    cfg["api_key"] = api_key
+
+
+def render_ai_config():
+    """渲染 AI 模型配置"""
+    st.markdown("### 🤖 AI 模型配置")
+    st.markdown("配置 AI 深度诊断所需的模型参数（支持 OpenAI-compatible API）")
+
+    # 从配置文件加载
+    cfg = _load_ai_config()
+    llm = get_llm_client()
+
+    # 首次加载时同步到 session state
+    if '_ai_config_loaded' not in st.session_state:
+        st.session_state.config_ai_api_key = cfg.get("api_key", "")
+        st.session_state.config_ai_api_base = cfg.get("api_base_url", "https://api.openai.com/v1")
+        st.session_state.config_ai_model = cfg.get("model_name", "gpt-4o-mini")
+        st.session_state.config_ad_goal = cfg.get("ad_goal", "balance_profit_and_ranking")
+        st.session_state.config_strategic_keywords = cfg.get("strategic_keywords", "")
+        st.session_state.config_ai_temperature = cfg.get("temperature", 0.2)
+        st.session_state.config_ai_max_tokens = cfg.get("max_tokens", 4000)
+        st.session_state.config_ai_enabled = cfg.get("enable_ai_diagnosis", False)
+        st.session_state.config_ai_verify_ssl = cfg.get("verify_ssl", True)
+        st.session_state._ai_config_loaded = True
+
+    st.markdown("#### 🔑 API 配置")
+    col1, col2 = st.columns(2)
+    with col1:
+        enable_ai = st.checkbox(
+            "启用 AI 深度诊断",
+            value=st.session_state.config_ai_enabled,
+            help="关闭后不影响规则分析功能"
+        )
+        api_key = st.text_input(
+            "API Key", value=st.session_state.config_ai_api_key,
+            type="password", placeholder="sk-...", key="settings_api_key"
+        )
+        api_base = st.text_input(
+            "API Base URL", value=st.session_state.config_ai_api_base,
+            placeholder="https://api.openai.com/v1", key="settings_api_base"
+        )
+    with col2:
+        model_options = ["gpt-4o-mini", "gpt-4o", "gpt-4-turbo", "gpt-3.5-turbo", "deepseek-chat", "qwen-plus", "custom"]
+        current_model = st.session_state.config_ai_model
+        try:
+            idx = model_options.index(current_model)
+        except ValueError:
+            idx = model_options.index("custom")
+        model = st.selectbox("模型名称", options=model_options, index=idx, key="settings_model")
+        if model == "custom":
+            model = st.text_input("自定义模型名", placeholder="your-model-name", key="settings_custom_model")
+
+        temperature = st.slider(
+            "Temperature", 0.0, 1.0, st.session_state.config_ai_temperature, 0.1,
+            help="越低越严谨，越高越有创造性"
+        )
+        max_tokens = st.number_input(
+            "Max Tokens", 500, 16000, st.session_state.config_ai_max_tokens, 500,
+            help="单次响应的最大 token 数"
+        )
+        verify_ssl = st.checkbox(
+            "验证 SSL 证书",
+            value=st.session_state.config_ai_verify_ssl,
+            help="部分私有部署或 DeepSeek 可能需要关闭"
+        )
+
+    st.markdown("#### 🎯 广告策略默认值")
+    col1, col2 = st.columns(2)
+    with col1:
+        goal_map = {"balance_profit_and_ranking": 0, "control_profit": 1, "boost_ranking": 2}
+        ad_goal = st.selectbox(
+            "默认广告目标",
+            options=[("balance_profit_and_ranking", "平衡利润与排名"),
+                     ("control_profit", "控利润"),
+                     ("boost_ranking", "打排名")],
+            format_func=lambda x: x[1],
+            index=goal_map.get(st.session_state.config_ad_goal, 0),
+            key="settings_ad_goal"
+        )
+        ad_goal = ad_goal[0]
+    with col2:
+        strategic_kws = st.text_area(
+            "战略关键词（每行一个）",
+            value=st.session_state.config_strategic_keywords,
+            height=120, placeholder="brand core keyword", key="settings_kws"
+        )
+
+    st.markdown("#### 📡 当前状态")
+    if api_key:
+        st.success(f"✅ API Key 已配置 — 模型: {model} | 端点: {api_base}")
+    else:
+        st.info("ℹ️ 尚未配置 API Key，AI 深度诊断将使用模板规则回退")
+
+    # 测试连接按钮
+    if api_key and api_base and model:
+        if st.button("🔌 测试连接", use_container_width=False):
+            with st.spinner("测试中..."):
+                ok, msg = _test_api_connection(api_base, api_key, model, verify_ssl)
+            if ok:
+                st.success(msg)
+            else:
+                st.error(msg)
+
+    if st.button("💾 保存 AI 配置", type="primary"):
+        # 更新 session state
+        st.session_state.config_ai_enabled = enable_ai
+        st.session_state.config_ai_api_key = api_key
+        st.session_state.config_ai_api_base = api_base
+        st.session_state.config_ai_model = model
+        st.session_state.config_ad_goal = ad_goal
+        st.session_state.config_strategic_keywords = strategic_kws
+        st.session_state.config_ai_temperature = temperature
+        st.session_state.config_ai_max_tokens = max_tokens
+        st.session_state.config_ai_verify_ssl = verify_ssl
+
+        # 持久化到文件
+        cfg = {
+            "enable_ai_diagnosis": enable_ai,
+            "api_base_url": api_base,
+            "api_key": api_key,
+            "model_name": model,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "verify_ssl": verify_ssl,
+            "ad_goal": ad_goal,
+            "strategic_keywords": strategic_kws,
+            "target_acos": st.session_state.get("config_target_acos", 25),
+        }
+        _save_ai_config(cfg)
+
+        # 更新 LLM 客户端
+        llm.configure(
+            api_key=api_key if api_key else None,
+            api_base=api_base if api_base else None,
+            model=model if model else None,
+        )
+        st.success("✅ AI 配置已保存（API Key 已存入 .env 文件）")
+        st.rerun()
